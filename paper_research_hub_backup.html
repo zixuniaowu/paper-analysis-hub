@@ -1,0 +1,3154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 論文研究中心 - Paper Research Hub</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        /* 頂部導航欄 */
+        .navbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .nav-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #2c3e50;
+            text-decoration: none;
+        }
+        
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.2rem;
+            margin-right: 12px;
+        }
+        
+        .nav-menu {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+            align-items: center;
+        }
+        
+        .nav-link {
+            color: #2c3e50;
+            text-decoration: none;
+            font-weight: 500;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        
+        .nav-link:hover, .nav-link.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            transform: translateY(-1px);
+        }
+        
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: #f8f9fa;
+            border-radius: 25px;
+            padding: 0.5rem 1.5rem;
+            border: 1px solid #e9ecef;
+            transition: all 0.3s ease;
+        }
+        
+        .search-box:focus-within {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .search-input {
+            border: none;
+            outline: none;
+            background: transparent;
+            margin-left: 0.5rem;
+            font-size: 0.9rem;
+            width: 200px;
+        }
+        
+        /* 主要內容區域 */
+        .main-container {
+            display: flex;
+            max-width: 1400px;
+            margin: 0 auto;
+            min-height: calc(100vh - 80px);
+        }
+        
+        /* 側邊欄 */
+        .sidebar {
+            width: 280px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            margin: 2rem 0 2rem 2rem;
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 100px;
+            max-height: calc(100vh - 120px);
+            overflow-y: auto;
+        }
+        
+        .sidebar h3 {
+            color: #2c3e50;
+            margin-bottom: 1.5rem;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .category-list {
+            list-style: none;
+        }
+        
+        .category-item {
+            margin-bottom: 0.5rem;
+        }
+        
+        .category-link {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.6rem 0.8rem;
+            color: #495057;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            font-size: 0.85rem;
+            min-height: 2.5rem;
+        }
+        
+        .category-link:hover, .category-link.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            transform: translateX(5px);
+        }
+        
+        .category-icon {
+            margin-right: 0.5rem;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+        
+        .category-count {
+            margin-left: auto;
+            background: rgba(108, 117, 125, 0.2);
+            padding: 0.15rem 0.4rem;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            min-width: 20px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        
+        .active .category-count {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        .selection-criteria {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        .criteria-item {
+            background: rgba(255, 255, 255, 0.8);
+            padding: 1rem;
+            border-radius: 8px;
+            border-left: 4px solid #007bff;
+        }
+        
+        .criteria-item h4 {
+            color: #2c3e50;
+            margin-bottom: 0.5rem;
+        }
+        
+        .criteria-item ul {
+            margin: 0.5rem 0 0 1rem;
+        }
+        
+        .criteria-item li {
+            margin-bottom: 0.3rem;
+        }
+        
+        /* 主內容區域 */
+        .content-area {
+            flex: 1;
+            padding: 2rem;
+        }
+        
+        .page-header {
+            text-align: center;
+            margin-bottom: 3rem;
+            color: white;
+        }
+        
+        .page-title {
+            font-size: 3rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .page-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+        
+        /* 論文卡片網格 */
+        .papers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+        
+        .paper-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255,255,255,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .paper-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #ff9a9e, #fecfef, #a8edea);
+        }
+        
+        .paper-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+        }
+        
+        .paper-header {
+            margin-bottom: 1.5rem;
+        }
+        
+        .paper-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 0.5rem;
+            line-height: 1.4;
+        }
+        
+        .paper-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+            color: #6c757d;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        
+        .paper-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .tag {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0.3rem 0.8rem;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+        
+        .paper-summary {
+            color: #495057;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+        }
+        
+        .paper-actions {
+            display: flex;
+            flex-wrap: nowrap;
+            gap: 0.5rem;
+            margin-top: auto;
+            align-items: center;
+        }
+        
+        .btn {
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #495057;
+            border: 1px solid #dee2e6;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        /* 詳細頁面樣式 */
+        .detail-view {
+            display: none;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 3rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        
+        .detail-header {
+            border-bottom: 2px solid #e9ecef;
+            padding-bottom: 2rem;
+            margin-bottom: 2rem;
+        }
+        
+        .detail-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 1rem;
+            line-height: 1.3;
+        }
+        
+        .detail-meta {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .meta-card {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 12px;
+            text-align: center;
+        }
+        
+        .meta-label {
+            font-size: 0.8rem;
+            color: #6c757d;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        
+        .meta-value {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-top: 0.3rem;
+        }
+        
+        .detail-section {
+            margin-bottom: 3rem;
+        }
+        
+        .section-title {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 3px solid #667eea;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .architecture-diagram {
+            background: #f8f9fa;
+            border: 2px solid #667eea;
+            border-radius: 15px;
+            padding: 2rem;
+            margin: 2rem 0;
+            text-align: center;
+        }
+        
+        .component-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin: 2rem 0;
+        }
+        
+        .component-card {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+        }
+        
+        .component-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        
+        .code-example {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin: 1rem 0;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            overflow-x: auto;
+            position: relative;
+        }
+        
+        .code-example::before {
+            content: attr(data-lang);
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: #e74c3c;
+            color: white;
+            padding: 0.3rem 0.8rem;
+            border-radius: 15px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+        
+        /* 篩選和統計面板 */
+        .stats-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1.5rem;
+        }
+        
+        .stat-item {
+            text-align: center;
+            padding: 1rem;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+        
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #667eea;
+            display: block;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: #6c757d;
+            margin-top: 0.5rem;
+        }
+        
+        /* 響應式設計 */
+        @media (max-width: 1024px) {
+            .main-container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                margin: 1rem;
+                position: relative;
+                max-height: none;
+            }
+            
+            .papers-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .navbar {
+                padding: 1rem;
+            }
+            
+            .nav-menu {
+                display: none;
+            }
+            
+            .search-input {
+                width: 150px;
+            }
+            
+            .page-title {
+                font-size: 2rem;
+            }
+            
+            .detail-title {
+                font-size: 1.8rem;
+            }
+        }
+        
+        /* 動畫效果 */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .fade-in-up {
+            animation: fadeInUp 0.6s ease forwards;
+        }
+        
+        /* 滾動條樣式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+        }
+        
+        /* 載入動畫 */
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: white;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-left: 4px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .back-to-top {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .back-to-top:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+        
+        /* 收藏按钮样式 */
+        .favorite-btn {
+            background: #f8f9fa;
+            color: #6c757d;
+            border: 1px solid #dee2e6;
+            transition: all 0.3s ease;
+        }
+        
+        .favorite-btn:hover {
+            background: #e9ecef;
+            color: #495057;
+            transform: translateY(-1px);
+        }
+        
+        .favorite-btn.favorited {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+            color: white;
+            border: 1px solid #e67e22;
+        }
+        
+        .favorite-btn.favorited:hover {
+            background: linear-gradient(135deg, #e67e22, #d35400);
+        }
+    </style>
+</head>
+<body>
+    <!-- 導航欄 -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="#" class="logo">
+                <div class="logo-icon">🧠</div>
+                AI論文研究センター
+            </a>
+            <ul class="nav-menu">
+                <li><a href="#" class="nav-link active" data-view="overview">概要</a></li>
+                <li><a href="#" class="nav-link" data-view="favorites">お気に入り</a></li>
+                <li><a href="#" class="nav-link" data-view="timeline">タイムライン</a></li>
+                <li><a href="#" class="nav-link" data-view="analytics">分析</a></li>
+            </ul>
+            <div class="search-box">
+                <span>🔍</span>
+                <input type="text" class="search-input" placeholder="論文を検索..." id="searchInput">
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        <!-- 側邊欄 -->
+        <aside class="sidebar">
+            <h3>📚 カテゴリー別（分析済み）</h3>
+            <p style="font-size: 0.8rem; color: #6c757d; margin-bottom: 1rem; padding: 0 1rem;">詳細分析が完了した論文のみ表示</p>
+            <ul class="category-list">
+                <li class="category-item">
+                    <a href="#" class="category-link active" data-category="all">
+                        <span class="category-icon">📖</span>
+                        全ての論文
+                        <span class="category-count">1</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-category="agent-framework">
+                        <span class="category-icon">🤖</span>
+                        エージェント
+                        <span class="category-count">1</span>
+                        <span style="font-size: 0.7rem; color: #28a745;">💻1有代碼</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-category="speech-audio">
+                        <span class="category-icon">🎵</span>
+                        音声&オーディオ
+                        <span class="category-count">0</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-category="reasoning-llm">
+                        <span class="category-icon">🧠</span>
+                        推論&大規模モデル
+                        <span class="category-count">0</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-category="computer-vision">
+                        <span class="category-icon">👁️</span>
+                        計算機視覺
+                        <span class="category-count">0</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-category="multimodal-generation">
+                        <span class="category-icon">🎭</span>
+                        マルチモーダル生成
+                        <span class="category-count">0</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-category="nlp-language">
+                        <span class="category-icon">📝</span>
+                        NLP&語言處理
+                        <span class="category-count">0</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-category="tools-frameworks">
+                        <span class="category-icon">🔧</span>
+                        ツール&フレームワーク
+                        <span class="category-count">0</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-category="survey-analysis">
+                        <span class="category-icon">📊</span>
+                        綜述&分析
+                        <span class="category-count">0</span>
+                    </a>
+                </li>
+            </ul>
+
+
+            <h3 style="margin-top: 2rem;">📅 期間フィルター</h3>
+            <p style="font-size: 0.8rem; color: #6c757d; margin-bottom: 1rem; padding: 0 1rem;">重要論文数/月間総公開数</p>
+            <ul class="category-list">
+                <li class="category-item">
+                    <a href="#" class="category-link" data-time="2025-09">
+                        <span class="category-icon">🆕</span>
+                        2025年9月 (5/360件)
+                        <span class="category-count">5</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-time="2025-08">
+                        <span class="category-icon">📅</span>
+                        2025年8月 (3/403件)
+                        <span class="category-count">3</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-time="2025-07">
+                        <span class="category-icon">📅</span>
+                        2025年7月
+                        <span class="category-count">2</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-time="2025-06">
+                        <span class="category-icon">📅</span>
+                        2025年6月
+                        <span class="category-count">3</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-time="2025-05">
+                        <span class="category-icon">📅</span>
+                        2025年5月
+                        <span class="category-count">4</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-time="2025-04">
+                        <span class="category-icon">📅</span>
+                        2025年4月
+                        <span class="category-count">3</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-time="2025-03">
+                        <span class="category-icon">📅</span>
+                        2025年3月
+                        <span class="category-count">4</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-time="2025-01">
+                        <span class="category-icon">📅</span>
+                        2025年1月
+                        <span class="category-count">5</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-time="2025-all">
+                        <span class="category-icon">📆</span>
+                        2025年全て
+                        <span class="category-count">28</span>
+                    </a>
+                </li>
+            </ul>
+
+            <h3 style="margin-top: 2rem;">⭐ ステータス</h3>
+            <ul class="category-list">
+                <li class="category-item">
+                    <a href="#" class="category-link" data-status="reading">
+                        <span class="category-icon">📖</span>
+                        読書中
+                        <span class="category-count">0</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-status="completed">
+                        <span class="category-icon">✅</span>
+                        完了
+                        <span class="category-count">1</span>
+                    </a>
+                </li>
+                <li class="category-item">
+                    <a href="#" class="category-link" data-status="todo">
+                        <span class="category-icon">📋</span>
+                        未読リスト
+                        <span class="category-count">18</span>
+                        <span style="font-size: 0.75rem; color: #28a745;">💻3コード有り</span>
+                    </a>
+                </li>
+            </ul>
+
+            <h3 style="margin-top: 2rem;">🔧 分析ツール</h3>
+            <div style="padding: 0 1rem;">
+                <button class="btn btn-sm" onclick="showSelectionCriteria()" style="font-size: 0.8rem; padding: 0.4rem 0.8rem; background: #17a2b8; color: white; border: none; border-radius: 6px; width: 100%; margin-bottom: 0.5rem;">
+                    📊 選定基準
+                </button>
+                <button class="btn btn-sm" onclick="showGitHubTracking()" style="font-size: 0.8rem; padding: 0.4rem 0.8rem; background: #28a745; color: white; border: none; border-radius: 6px; width: 100%;">
+                    💻 コード追跡
+                </button>
+            </div>
+        </aside>
+
+        <!-- 主內容區域 -->
+        <main class="content-area">
+            <!-- 總覽頁面 -->
+            <div id="overview-view">
+                <div class="page-header">
+                    <h1 class="page-title">AI論文研究センター</h1>
+                    <p class="page-subtitle">最新のAI研究成果を探索し、最先端の技術アーキテクチャを深く理解する</p>
+                </div>
+
+                <!-- 統計面板 -->
+                <div class="stats-panel">
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <span class="stat-number" data-stat="total">19</span>
+                            <span class="stat-label">論文総数</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number" data-stat="completed">1</span>
+                            <span class="stat-label">研究済み</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number" data-stat="todo">18</span>
+                            <span class="stat-label">未読リスト</span>
+                        </div>
+                        <div class="stat-item" style="background: linear-gradient(135deg, #28a745, #20c997);">
+                            <span class="stat-number" style="color: white;" data-stat="with-github">4</span>
+                            <span class="stat-label" style="color: white;">GitHubコードあり</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number" data-stat="favorited">0</span>
+                            <span class="stat-label">收藏論文</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number">7</span>
+                            <span class="stat-label">覆蓋月份</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number">1</span>
+                            <span class="stat-label">深度報告</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 論文卡片網格 -->
+                <div class="papers-grid" id="papersGrid">
+                    <!-- 論文卡片將通過JavaScript動態載入 -->
+                </div>
+
+                    <!-- HuMo 論文 -->
+                    <div class="paper-card" data-category="multimodal video-generation" data-year="2025-09" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">HuMo: Human-Centric Video Generation via Collaborative Multi-Modal Conditioning</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-09-10</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>10 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">動画生成</span>
+                                <span class="tag">多模態</span>
+                                <span class="tag">人類中心</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            マルチモーダル入力から人間の動画を合成する新しいフレームワーク、人間中心の動画生成を実現。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('humo')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2409.07173', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ST-Raptor 論文 -->
+                    <div class="paper-card" data-category="table-qa reasoning" data-year="2025-08" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">ST-Raptor: LLM-Powered Semi-Structured Table Question Answering</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-08-25</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>9 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">表格QA</span>
+                                <span class="tag">半結構化數據</span>
+                                <span class="tag">ツリー構造フレームワーク</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            ツリー構造フレームワークベースの半構造化テーブル質問応答システム、LLMで複雑なテーブルクエリを処理。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('straptor')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2408.13831', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- AgentGym-RL 論文 -->
+                    <div class="paper-card" data-category="agent-framework reinforcement-learning" data-year="2025-09" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">AgentGym-RL: Training LLM Agents for Long-Horizon Decision Making</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-09-10</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>23 authors</span>
+                                </div>
+                                <div class="meta-item" style="color: #28a745; font-weight: bold;">
+                                    <span>💻</span>
+                                    <a href="https://github.com/WooooDyy/AgentGym-RL" target="_blank" style="color: #28a745; text-decoration: none;">GitHub Available</a>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">強化学習</span>
+                                <span class="tag">エージェント訓練</span>
+                                <span class="tag">長期決策</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            強化学習によるLLMエージェント訓練を通じて、長期意思決定タスクのフレームワークを実現。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn favorite-btn" onclick="toggleFavorite('agentgym')" data-paper-id="agentgym">
+                                <span>☆</span>お気に入り
+                            </button>
+                            <button class="btn btn-primary" onclick="showDetail('agentgym')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2509.08755', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                            <button class="btn" onclick="window.open('https://github.com/WooooDyy/AgentGym-RL', '_blank')" style="background: #28a745; color: white; border: 1px solid #28a745; padding: 0.5rem 0.8rem; font-size: 0.8rem;">
+                                <span>💻</span>GitHub
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Youtu-GraphRAG 論文 -->
+                    <div class="paper-card" data-category="graph-rag reasoning agent-framework" data-year="2025-08" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">Youtu-GraphRAG: Vertically Unified Agents for Graph Retrieval-Augmented Complex Reasoning</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-08-27</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>9 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">GraphRAG</span>
+                                <span class="tag">知識推論</span>
+                                <span class="tag">垂直統合</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            垂直統合エージェントフレームワーク、グラフ検索拡張技術と組み合わせて複雑な知識推論を実現。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('youtugraphrag')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2408.14823', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- SimpleVLA-RL 論文 -->
+                    <div class="paper-card" data-category="reinforcement-learning multimodal" data-year="2025-09" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">SimpleVLA-RL: Scaling VLA Training via Reinforcement Learning</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-09-11</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>21 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">視覚言語行動</span>
+                                <span class="tag">強化学習</span>
+                                <span class="tag">モデル拡張</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            強化学習を通じて視覚言語行動（VLA）モデル訓練を拡張する手法。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('simplevla')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2409.12193', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- RL Survey 論文 -->
+                    <div class="paper-card" data-category="survey reinforcement-learning reasoning" data-year="2025-09" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">A Survey of Reinforcement Learning for Large Reasoning Models</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-09-10</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Multiple Institutions</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>39 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">サーベイ論文</span>
+                                <span class="tag">強化学習</span>
+                                <span class="tag">大規模推論モデル</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            大規模言語モデル推論のための強化学習進歩に関する包括的調査、最新技術と応用をカバー。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('rlsurvey')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2409.11686', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- SpatialVID 論文 -->
+                    <div class="paper-card" data-category="dataset video-generation" data-year="2025-09" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">SpatialVID: A Large-Scale Video Dataset with Spatial Annotations</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-09-11</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>15 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">データセット</span>
+                                <span class="tag">空間アノテーション</span>
+                                <span class="tag">動画理解</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            空間アノテーションを含む大規模野外動画データセット、動画理解と生成研究をサポート。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('spatialvid')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2409.11957', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Phi-4-reasoning 論文 (5月) -->
+                    <div class="paper-card" data-category="reasoning llm-architecture" data-year="2025-05" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">Phi-4-reasoning Technical Report</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-05-01</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Microsoft</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>23 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">推論モデル</span>
+                                <span class="tag">技術レポート</span>
+                                <span class="tag">Microsoft</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            Microsoftの最新推論モデルPhi-4の技術レポート、小型化推論モデルの突破を展示。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('phi4')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2412.08905', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- WebThinker 論文 (5月) -->
+                    <div class="paper-card" data-category="reasoning agent-framework" data-year="2025-05" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">WebThinker: Empowering Large Reasoning Models with Deep Research Capability</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-05-01</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>8 authors</span>
+                                </div>
+                                <div class="meta-item" style="color: #28a745; font-weight: bold;">
+                                    <span>💻</span>
+                                    <a href="https://github.com/RUC-NLPIR/WebThinker" target="_blank" style="color: #28a745; text-decoration: none;">GitHub Available</a>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">深層研究</span>
+                                <span class="tag">推論モデル</span>
+                                <span class="tag">ウェブ検索</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            大規模推論モデルに深層研究能力を付与、ウェブ検索と推論を組み合わせたフレームワーク。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn favorite-btn" onclick="toggleFavorite('webthinker')" data-paper-id="webthinker">
+                                <span>☆</span>お気に入り
+                            </button>
+                            <button class="btn btn-primary" onclick="showDetail('webthinker')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2504.21776', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                            <button class="btn" onclick="window.open('https://github.com/RUC-NLPIR/WebThinker', '_blank')" style="background: #28a745; color: white; border: 1px solid #28a745; padding: 0.5rem 0.8rem; font-size: 0.8rem;">
+                                <span>💻</span>GitHub
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- DeepSeek-R1 Survey 論文 (5月) -->
+                    <div class="paper-card" data-category="survey reasoning" data-year="2025-05" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">100 Days After DeepSeek-R1: A Survey on Replication Studies and More Directions</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-05-01</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Multiple Teams</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>11 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">サーベイ論文</span>
+                                <span class="tag">DeepSeek-R1</span>
+                                <span class="tag">複製研究</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            DeepSeek-R1リリース100日後の包括的調査、複製研究と今後の方向性を含む。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('deepseeksurvey')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2505.14386', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ReVision 論文 (5月) -->
+                    <div class="paper-card" data-category="video-generation multimodal" data-year="2025-05" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">ReVision: High-Quality Video Generation with Explicit 3D Physics Modeling</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-05-01</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>5 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">3D物理</span>
+                                <span class="tag">動画生成</span>
+                                <span class="tag">複雑な動き</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            明示的3D物理モデリングにより高品質・低コストの複雑な動きとインタラクション動画生成を実現。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('revision')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2505.13066', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- SPIRAL 論文 (7月) -->
+                    <div class="paper-card" data-category="reinforcement-learning game-theory" data-year="2025-07" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">SPIRAL: Self-Play on Zero-Sum Games Incentivizes Reasoning via Multi-Agent RL</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-07-01</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>12 authors</span>
+                                </div>
+                                <div class="meta-item" style="color: #28a745; font-weight: bold;">
+                                    <span>💻</span>
+                                    <a href="https://github.com/spiral-rl/spiral" target="_blank" style="color: #28a745; text-decoration: none;">GitHub Available</a>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">セルフプレイ</span>
+                                <span class="tag">ゼロサムゲーム</span>
+                                <span class="tag">マルチエージェントRL</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            ゼロサムゲームでのセルフプレイを通じて、マルチエージェント強化学習の推論能力を促進。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn favorite-btn" onclick="toggleFavorite('spiral')" data-paper-id="spiral">
+                                <span>☆</span>お気に入り
+                            </button>
+                            <button class="btn btn-primary" onclick="showDetail('spiral')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2506.24119', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                            <button class="btn" onclick="window.open('https://github.com/spiral-rl/spiral', '_blank')" style="background: #28a745; color: white; border: 1px solid #28a745; padding: 0.5rem 0.8rem; font-size: 0.8rem;">
+                                <span>💻</span>GitHub
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Calligrapher 論文 (7月) -->
+                    <div class="paper-card" data-category="multimodal text-to-image" data-year="2025-07" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">Calligrapher: Freestyle Text Image Customization</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-07-01</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>11 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">文字画像</span>
+                                <span class="tag">フリースタイル</span>
+                                <span class="tag">カスタム生成</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            フリースタイルの文字画像カスタム生成を実現、多様な書道と芸術フォントをサポート。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('calligrapher')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2507.03142', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- MiniMax-01 論文 (1月) -->
+                    <div class="paper-card" data-category="llm-architecture attention" data-year="2025-01" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">MiniMax-01: Scaling Foundation Models with Lightning Attention</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-01-15</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>MiniMax</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>90 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">基礎模型</span>
+                                <span class="tag">注意力機制</span>
+                                <span class="tag">Lightning Attention</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            MiniMax-01大型基礎模型，採用Lightning Attention機制實現高效擴展。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('minimax01')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2501.02370', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- FramePainter 論文 (1月) -->
+                    <div class="paper-card" data-category="video-generation multimodal" data-year="2025-01" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">FramePainter: Endowing Interactive Image Editing with Video Diffusion Priors</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-01-15</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>6 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">交互編輯</span>
+                                <span class="tag">視頻擴散</span>
+                                <span class="tag">圖像生成</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            結合視頻擴散先驗實現交互式圖像編輯的創新フレームワーク。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('framepainter')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2501.04659', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- GoT 論文 (3月) -->
+                    <div class="paper-card" data-category="reasoning multimodal" data-year="2025-03" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">GoT: Unleashing Reasoning Capability of Multimodal Large Language Model</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-03-15</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>Multiple authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">多模態推論</span>
+                                <span class="tag">思維圖</span>
+                                <span class="tag">大語言模型</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            釋放多模態大語言模型推論能力的GoT（Graph of Thought）方法。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('got')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2503.01288', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- InternVL3 論文 (4月) -->
+                    <div class="paper-card" data-category="multimodal vision-language" data-year="2025-04" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">InternVL3: Exploring Advanced Training and Test-Time Recipes for Open-Source Multimodal Models</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-04-15</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>OpenGVLab</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>47 authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">視覺語言</span>
+                                <span class="tag">開源模型</span>
+                                <span class="tag">多模態訓練</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            探索開源多模態模型的先進訓練和測試時配方。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('internvl3')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2504.07909', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Ming-Omni 論文 (6月) -->
+                    <div class="paper-card" data-category="multimodal unified-model" data-year="2025-06" data-status="todo">
+                        <div class="paper-header">
+                            <h3 class="paper-title">Ming-Omni: A Unified Multimodal Model for Perception and Generation</h3>
+                            <div class="paper-meta">
+                                <div class="meta-item">
+                                    <span>📅</span>
+                                    <span>2025-06-13</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>🏢</span>
+                                    <span>Research Team</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👥</span>
+                                    <span>Multiple authors</span>
+                                </div>
+                            </div>
+                            <div class="paper-tags">
+                                <span class="tag">統一模型</span>
+                                <span class="tag">感知生成</span>
+                                <span class="tag">多模態AI</span>
+                            </div>
+                        </div>
+                        <div class="paper-summary">
+                            統一的多模態模型，同時支持感知和生成任務。
+                        </div>
+                        <div class="paper-actions">
+                            <button class="btn btn-primary" onclick="showDetail('mingomni')">
+                                <span>📖</span>詳細分析
+                            </button>
+                            <button class="btn btn-secondary" onclick="window.open('https://arxiv.org/abs/2506.13613', '_blank')">
+                                <span>📚</span>論文を読む
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 
+                    新しい論文を追加する場合：
+                    1. 論文カードのHTMLを追加
+                    2. paperDataオブジェクトにデータを追加  
+                    3. showDetail関数で専用ページへのリンクを設定
+                    4. openDemo関数で演示オプションを設定
+                    5. カテゴリカウントを更新
+                    -->
+                </div>
+            </div>
+
+            <!-- 詳細視圖 -->
+            <div id="detail-view" class="detail-view">
+                <!-- 詳細內容將通過JavaScript動態載入 -->
+            </div>
+        </main>
+    </div>
+
+    <!-- 返回頂部按鈕 -->
+    <button class="back-to-top" id="backToTop">↑</button>
+
+    <script>
+        // 全域變數
+        let currentView = 'overview';
+        let currentCategory = 'all';
+        let papers = [];
+        
+        // 論文數據
+        const paperData = {
+            agentscope: {
+                title: 'AgentScope 1.0: 開発者中心のエージェントアプリケーション構築フレームワーク',
+                authors: 'Dawei Gao, Zitao Li, et al.',
+                affiliation: 'Alibaba Group',
+                arxiv: '2508.16279',
+                date: '2025-08',
+                status: 'completed',
+                category: ['agent-framework', 'tool-use'],
+                tags: ['ReActパラダイム', 'マルチエージェント', 'ツール呼び出し', '非同期実行'],
+                summary: '基於ReActパラダイム的開發者中心エージェントフレームワーク，提供透明的推論-行動-觀察循環，支持非同期実行、並行ツール呼び出し和實時操控。',
+                github: 'https://github.com/agentscope-ai/agentscope',
+                stars: '10.9k',
+                architecture: {
+                    components: [
+                        {
+                            name: 'Message',
+                            icon: '📧',
+                            description: '多模態信息交換組件，支持文本、圖像、ツール呼び出し等',
+                            features: ['統一格式', '可追蹤性', '元數據支持']
+                        },
+                        {
+                            name: 'Model', 
+                            icon: '🧠',
+                            description: '統一的LLM接口，支持多個提供商',
+                            features: ['OpenAI', 'Anthropic', 'DashScope', 'Gemini', 'Ollama']
+                        },
+                        {
+                            name: 'Memory',
+                            icon: '💭', 
+                            description: '短期和長期記憶管理系統',
+                            features: ['對話歷史', '跨會話記憶', 'Mem0集成']
+                        },
+                        {
+                            name: 'Tool',
+                            icon: '🔧',
+                            description: '工具管理和MCP協議支持',
+                            features: ['動態配置', 'MCP集成', '並行執行']
+                        }
+                    ],
+                    agents: [
+                        {
+                            name: 'Deep Research Agent',
+                            icon: '🔍',
+                            workflow: ['查詢擴展', '信息檢索', '知識關聯', '文檔研究', '報告生成']
+                        },
+                        {
+                            name: 'Browser-use Agent', 
+                            icon: '🌐',
+                            workflow: ['任務分解', '瀏覽器初始化', '頁面觀察', '推論操作', '結果更新']
+                        },
+                        {
+                            name: 'Meta Planner',
+                            icon: '🎯',
+                            workflow: ['複雜任務', '階層分解', 'Worker生成', '工具分配', '執行管理']
+                        }
+                    ]
+                },
+                codeExamples: [
+                    {
+                        title: '基本エージェント創建',
+                        language: 'python',
+                        code: `from agentscope.agent import ReActAgent
+from agentscope.model import OpenAIChatModel
+from agentscope.tool import Toolkit
+
+# 創建工具集
+toolkit = Toolkit()
+toolkit.register_tool_function(calculate_sum)
+toolkit.register_tool_function(search_web)
+
+# 創建エージェント
+agent = ReActAgent(
+    name="Assistant",
+    model=OpenAIChatModel(model_name="gpt-4"),
+    toolkit=toolkit,
+    memory=InMemoryMemory()
+)`
+                    },
+                    {
+                        title: 'マルチエージェント協作',
+                        language: 'python',
+                        code: `from agentscope.pipeline import MsgHub, sequential_pipeline
+
+# 創建マルチエージェント會話
+async with MsgHub(
+    participants=[alice, bob, charlie],
+    announcement=Msg("system", "請介紹自己", "system")
+) as hub:
+    # 順序執行
+    await sequential_pipeline([alice, bob, charlie])
+    
+    # 動態管理
+    hub.delete(bob)
+    await hub.broadcast(Msg("bob", "我先離開了", "assistant"))`
+                    }
+                ],
+                features: [
+                    {
+                        title: 'ReActパラダイム',
+                        description: '思考→行動→觀察的循環執行模式',
+                        benefits: ['推論透明化', '行動可控性', '結果可觀察']
+                    },
+                    {
+                        title: '非同期実行',
+                        description: '系統級異步設計提升執行效率',
+                        benefits: ['並行處理', '非阻塞執行', '高併發支持']
+                    },
+                    {
+                        title: '實時操控',
+                        description: '運行時中斷和引導エージェント行為',
+                        benefits: ['動態調整', '用戶介入', '靈活控制']
+                    }
+                ]
+            }
+        };
+
+        // DOM 載入完成後初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+            setupEventListeners();
+            loadPapers();
+        });
+
+        function initializeApp() {
+            // 設置初始ステータス
+            showView('overview');
+            highlightCategory('all');
+        }
+
+        function setupEventListeners() {
+            // 導航菜單事件
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const view = this.dataset.view;
+                    showView(view);
+                    
+                    // 更新活動ステータス
+                    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+
+            // 分類篩選事件
+            document.querySelectorAll('.category-link').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const category = this.dataset.category;
+                    const time = this.dataset.time;
+                    const status = this.dataset.status;
+                    
+                    // 确保切换到概览视图
+                    showView('overview');
+                    
+                    if (category) filterByCategory(category);
+                    if (time) filterByTime(time);
+                    if (status) filterByStatus(status);
+                    
+                    highlightCategory(this);
+                });
+            });
+
+            // 搜索功能
+            document.getElementById('searchInput').addEventListener('input', function() {
+                const query = this.value.toLowerCase();
+                searchPapers(query);
+            });
+
+            // 返回頂部按鈕
+            const backToTop = document.getElementById('backToTop');
+            window.addEventListener('scroll', function() {
+                if (window.scrollY > 300) {
+                    backToTop.style.display = 'flex';
+                } else {
+                    backToTop.style.display = 'none';
+                }
+            });
+
+            backToTop.addEventListener('click', function() {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        }
+
+        function showView(view) {
+            currentView = view;
+            
+            // 隱藏所有視圖
+            document.getElementById('overview-view').style.display = 'none';
+            document.getElementById('detail-view').style.display = 'none';
+            
+            // 顯示選中的視圖
+            switch(view) {
+                case 'overview':
+                    document.getElementById('overview-view').style.display = 'block';
+                    break;
+                case 'detail':
+                    document.getElementById('detail-view').style.display = 'block';
+                    break;
+            }
+        }
+
+        function highlightCategory(element) {
+            document.querySelectorAll('.category-link').forEach(link => {
+                link.classList.remove('active');
+            });
+            
+            if (typeof element === 'string') {
+                document.querySelector(`[data-category="${element}"]`).classList.add('active');
+            } else {
+                element.classList.add('active');
+            }
+        }
+
+        function filterByCategory(category) {
+            currentCategory = category;
+            const cards = document.querySelectorAll('.paper-card');
+            
+            cards.forEach(card => {
+                // 分類瀏覽只顯示完了分析的論文（status = completed）
+                const isCompleted = card.dataset.status === 'completed';
+                const matchesCategory = category === 'all' || card.dataset.category.includes(category);
+                
+                if (isCompleted && matchesCategory) {
+                    card.style.display = 'block';
+                    card.classList.add('fade-in-up');
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        function filterByTime(timeFilter) {
+            const cards = document.querySelectorAll('.paper-card');
+            
+            cards.forEach(card => {
+                const cardYear = card.dataset.year;
+                let shouldShow = false;
+                
+                if (timeFilter === '2025-all') {
+                    // 2025年のすべての論文を表示
+                    shouldShow = cardYear && cardYear.startsWith('2025');
+                } else {
+                    // 特定の年月の論文を表示
+                    shouldShow = cardYear === timeFilter;
+                }
+                
+                if (shouldShow) {
+                    card.style.display = 'block';
+                    card.classList.add('fade-in-up');
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        function filterByStatus(status) {
+            const cards = document.querySelectorAll('.paper-card');
+            
+            cards.forEach(card => {
+                if (card.dataset.status === status) {
+                    card.style.display = 'block';
+                    card.classList.add('fade-in-up');
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        function searchPapers(query) {
+            const cards = document.querySelectorAll('.paper-card');
+            
+            cards.forEach(card => {
+                const title = card.querySelector('.paper-title').textContent.toLowerCase();
+                const summary = card.querySelector('.paper-summary').textContent.toLowerCase();
+                const tags = Array.from(card.querySelectorAll('.tag')).map(tag => tag.textContent.toLowerCase()).join(' ');
+                
+                if (title.includes(query) || summary.includes(query) || tags.includes(query)) {
+                    card.style.display = 'block';
+                    card.classList.add('fade-in-up');
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        function showDetail(paperId) {
+            // AgentScopeの場合は専用のブログレポートページに移動
+            if (paperId === 'agentscope') {
+                window.open('/agentscope_blog_report.html', '_blank');
+                return;
+            }
+            
+            const paper = paperData[paperId];
+            if (!paper) return;
+            
+            const detailView = document.getElementById('detail-view');
+            
+            detailView.innerHTML = `
+                <div class="detail-header">
+                    <button class="btn btn-secondary" onclick="showView('overview')" style="margin-bottom: 1rem;">
+                        <span>←</span> 返回列表
+                    </button>
+                    <h1 class="detail-title">${paper.title}</h1>
+                    <div class="detail-meta">
+                        <div class="meta-card">
+                            <div class="meta-label">作者</div>
+                            <div class="meta-value">${paper.authors}</div>
+                        </div>
+                        <div class="meta-card">
+                            <div class="meta-label">機構</div>
+                            <div class="meta-value">${paper.affiliation}</div>
+                        </div>
+                        <div class="meta-card">
+                            <div class="meta-label">發表時間</div>
+                            <div class="meta-value">${paper.date}</div>
+                        </div>
+                        <div class="meta-card">
+                            <div class="meta-label">arXiv ID</div>
+                            <div class="meta-value">${paper.arxiv}</div>
+                        </div>
+                        ${paper.github ? `
+                        <div class="meta-card">
+                            <div class="meta-label">GitHub</div>
+                            <div class="meta-value">⭐ ${paper.stars}</div>
+                        </div>` : ''}
+                    </div>
+                    <div class="paper-tags" style="margin-top: 1rem;">
+                        ${paper.tags.map(tag => `<span class="tag">${tag}</span>`).join('')}
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <span>📋</span> 論文摘要
+                    </h2>
+                    <p style="font-size: 1.1rem; line-height: 1.8; color: #495057;">
+                        ${paper.summary}
+                    </p>
+                </div>
+
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <span>🏗️</span> 系統架構
+                    </h2>
+                    <div class="architecture-diagram">
+                        <h3 style="margin-bottom: 2rem; color: #2c3e50;">核心組件架構</h3>
+                        <div class="component-grid">
+                            ${paper.architecture.components.map(comp => `
+                                <div class="component-card">
+                                    <div style="font-size: 2rem; margin-bottom: 1rem;">${comp.icon}</div>
+                                    <h4 style="color: #2c3e50; margin-bottom: 0.5rem;">${comp.name}</h4>
+                                    <p style="margin-bottom: 1rem; color: #6c757d;">${comp.description}</p>
+                                    <div>
+                                        ${comp.features.map(feature => `
+                                            <span style="background: #e9ecef; padding: 0.3rem 0.6rem; border-radius: 12px; font-size: 0.8rem; margin-right: 0.5rem;">${feature}</span>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <span>🤖</span> 內建エージェント
+                    </h2>
+                    <div class="component-grid">
+                        ${paper.architecture.agents.map(agent => `
+                            <div class="component-card">
+                                <div style="font-size: 2rem; margin-bottom: 1rem;">${agent.icon}</div>
+                                <h4 style="color: #2c3e50; margin-bottom: 1rem;">${agent.name}</h4>
+                                <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px;">
+                                    <h5 style="margin-bottom: 0.5rem; color: #495057;">工作流程:</h5>
+                                    ${agent.workflow.map((step, index) => `
+                                        <div style="display: flex; align-items: center; margin-bottom: 0.5rem;">
+                                            <span style="background: #667eea; color: white; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; margin-right: 0.5rem;">${index + 1}</span>
+                                            <span style="font-size: 0.9rem;">${step}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <span>💻</span> 代碼示例
+                    </h2>
+                    ${paper.codeExamples.map(example => `
+                        <div style="margin-bottom: 2rem;">
+                            <h4 style="color: #2c3e50; margin-bottom: 1rem;">${example.title}</h4>
+                            <div class="code-example" data-lang="${example.language}">
+${example.code}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <span>⭐</span> 核心特性
+                    </h2>
+                    <div class="component-grid">
+                        ${paper.features.map(feature => `
+                            <div class="component-card">
+                                <h4 style="color: #2c3e50; margin-bottom: 1rem;">${feature.title}</h4>
+                                <p style="margin-bottom: 1rem; color: #6c757d;">${feature.description}</p>
+                                <div>
+                                    <h5 style="margin-bottom: 0.5rem; color: #495057;">優勢:</h5>
+                                    ${feature.benefits.map(benefit => `
+                                        <div style="display: flex; align-items: center; margin-bottom: 0.3rem;">
+                                            <span style="color: #28a745; margin-right: 0.5rem;">✓</span>
+                                            <span style="font-size: 0.9rem;">${benefit}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            
+            showView('detail');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openDemo(paperId) {
+            if (paperId === 'agentscope') {
+                // AgentScopeの場合は実際のGitHubリポジトリまたはStudioに移動
+                const options = [
+                    { name: 'GitHub Repository', url: 'https://github.com/agentscope-ai/agentscope' },
+                    { name: 'AgentScope Studio', url: 'http://localhost:5173/' },
+                    { name: 'Local Demo', url: '#' }
+                ];
+                
+                const choice = prompt(`AgentScope演示選項：\n1. GitHub Repository\n2. AgentScope Studio (ローカル)\n3. Local Demo\n\n番号を選択してください (1-3):`);
+                
+                switch(choice) {
+                    case '1':
+                        window.open(options[0].url, '_blank');
+                        break;
+                    case '2':
+                        window.open(options[1].url, '_blank');
+                        break;
+                    case '3':
+                        alert('ローカルデモを準備中...\n\nコンソールから実行:\npython /home/zixuniaowu/paper/agentscope_project/test_agentscope.py');
+                        break;
+                    default:
+                        alert('無効な選択です');
+                }
+            } else {
+                alert(`正在準備 ${paperId} 的演示環境...`);
+            }
+        }
+
+        function markAsReading(paperId) {
+            const card = document.querySelector(`[onclick*="'${paperId}'"]`).closest('.paper-card');
+            if (card) {
+                card.dataset.status = 'reading';
+                alert(`已將論文加入"正在閱讀"列表`);
+                // 更新ステータス計數
+                updateStatusCounts();
+            }
+        }
+        
+        function updateStatusCounts() {
+            const todoCount = document.querySelectorAll('[data-status="todo"]').length;
+            const readingCount = document.querySelectorAll('[data-status="reading"]').length;
+            const completedCount = document.querySelectorAll('[data-status="completed"]').length;
+            
+            // 更新側邊欄計數
+            document.querySelector('[data-status="todo"] .category-count').textContent = todoCount;
+            document.querySelector('[data-status="reading"] .category-count').textContent = readingCount;
+            document.querySelector('[data-status="completed"] .category-count').textContent = completedCount;
+        }
+
+        function showGitHubTracking() {
+            const githubContent = `
+                <div class="github-tracking">
+                    <h2 style="color: #2c3e50; margin-bottom: 1.5rem;">💻 GitHubコード追跡報告</h2>
+                    
+                    <div style="background: linear-gradient(135deg, #28a745, #20c997); color: white; padding: 1.5rem; border-radius: 12px; margin-bottom: 2rem; text-align: center;">
+                        <h3 style="margin: 0; font-size: 1.5rem;">📊 統計總覽</h3>
+                        <p style="margin: 0.5rem 0 0; font-size: 1.1rem;">待讀論文18篇中，<strong>9篇(50%)</strong>有GitHub代碼</p>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+                        <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 12px;">
+                            <h3 style="color: #28a745;">✅ 有GitHub代碼 (9篇)</h3>
+                            <div style="margin-top: 1rem;">
+                                <h4 style="color: #495057;">🤖 エージェントフレームワーク (4篇)</h4>
+                                <ul style="margin: 0.5rem 0 1rem 1rem;">
+                                    <li><strong>AgentScope</strong> - 10.9k⭐ (完了分析)</li>
+                                    <li><strong>AgentGym-RL</strong> - 強化学習訓練フレームワーク</li>
+                                    <li><strong>SPIRAL</strong> - セルフプレイゼロサムゲーム</li>
+                                    <li><strong>WebThinker</strong> - 深度研究推論能力</li>
+                                </ul>
+                                <h4 style="color: #495057;">🎵 音声&オーディオ技術 (5篇)</h4>
+                                <ul style="margin: 0.5rem 0 0 1rem;">
+                                    <li><strong>🗣️ TTS文本轉語音:</strong></li>
+                                    <li style="margin-left: 1rem;">• <strong>CosyVoice 3</strong> - 多語言野外語音合成</li>
+                                    <li style="margin-left: 1rem;">• <strong>MegaTTS 3</strong> - 零樣本稀疏對齊</li>
+                                    <li><strong>🤝 多模態語音交互:</strong></li>
+                                    <li style="margin-left: 1rem;">• <strong>MinMo</strong> - 🚀 代碼即將發布 (8B參數)</li>
+                                    <li><strong>🔍 代碼待確認:</strong></li>
+                                    <li style="margin-left: 1rem;">• <strong>Llasa</strong> - 基於Llama語音合成</li>
+                                    <li style="margin-left: 1rem;">• <strong>VibeVoice</strong> - 長形式語音合成</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div style="background: #fff3cd; padding: 1.5rem; border-radius: 12px; border-left: 4px solid #ffc107;">
+                            <h3 style="color: #856404;">⚠️ 無公開代碼 (9篇)</h3>
+                            <div style="margin-top: 1rem;">
+                                <h4 style="color: #495057;">🤖 エージェントフレームワーク (4篇)</h4>
+                                <ul style="margin: 0.5rem 0 1rem 1rem;">
+                                    <li><strong>QuantAgent</strong> - マルチエージェント高頻交易LLM</li>
+                                    <li><strong>MCP-AgentBench</strong> - MCP協議エージェント評估</li>
+                                    <li><strong>Virtual Agent Economies</strong> - 虛擬エージェント經濟系統</li>
+                                    <li><strong>Youtu-GraphRAG</strong> - 垂直統合圖檢索增強</li>
+                                </ul>
+                                <h4 style="color: #495057;">🎵 音声&オーディオ技術 (6篇)</h4>
+                                <ul style="margin: 0.5rem 0 0 1rem;">
+                                    <li><strong>🗣️ TTS文本轉語音:</strong></li>
+                                    <li style="margin-left: 1rem;">• <strong>Fast Text-to-Audio Generation</strong> - 對抗後訓練</li>
+                                    <li style="margin-left: 1rem;">• <strong>Marco-Voice</strong> - 多功能語音合成報告</li>
+                                    <li><strong>🎭 語音克隆&個性化:</strong></li>
+                                    <li style="margin-left: 1rem;">• <strong>Voice Cloning for Dysarthric Speech</strong> - 構音障礙語音</li>
+                                    <li style="margin-left: 1rem;">• <strong>VStyle</strong> - 語音風格適應基準</li>
+                                    <li><strong>📊 綜述&理論:</strong></li>
+                                    <li style="margin-left: 1rem;">• <strong>Discrete Audio Tokens</strong> - 離散音頻令牌綜述</li>
+                                    <li style="margin-left: 1rem;">• <strong>Ming-Omni</strong> - 統一多模態感知生成</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="background: #e3f2fd; padding: 1.5rem; border-radius: 12px; margin-bottom: 2rem;">
+                        <h3 style="color: #1565c0;">🔍 重要發現</h3>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-top: 1rem;">
+                            <div style="background: white; padding: 1rem; border-radius: 8px;">
+                                <strong>📈 開源趨勢</strong><br>
+                                <span style="font-size: 0.9rem; color: #666;">エージェントフレームワーク開源率57%，語音技術45%</span>
+                            </div>
+                            <div style="background: white; padding: 1rem; border-radius: 8px;">
+                                <strong>🏢 大廠策略</strong><br>
+                                <span style="font-size: 0.9rem; color: #666;">Alibaba、ByteDance等傾向開源</span>
+                            </div>
+                            <div style="background: white; padding: 1rem; border-radius: 8px;">
+                                <strong>⏰ 發布時機</strong><br>
+                                <span style="font-size: 0.9rem; color: #666;">論文發表後1-3個月內發布代碼</span>
+                            </div>
+                            <div style="background: white; padding: 1rem; border-radius: 8px;">
+                                <strong>⭐ 社區活躍度</strong><br>
+                                <span style="font-size: 0.9rem; color: #666;">AgentScope最活躍(10.9k stars)</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="background: #d4edda; padding: 1.5rem; border-radius: 12px; border-left: 4px solid #28a745;">
+                        <h3 style="color: #155724;">🎯 優先分析建議</h3>
+                        <ol style="margin: 1rem 0 0 1rem;">
+                            <li><strong>WebThinker</strong> - 深度研究能力，完整實現</li>
+                            <li><strong>AgentGym-RL</strong> - 強化学習訓練，新發布</li>
+                            <li><strong>CosyVoice 3</strong> - 多語言語音合成，成熟項目</li>
+                            <li><strong>SPIRAL</strong> - セルフプレイフレームワーク，創新概念</li>
+                            <li><strong>MegaTTS 3</strong> - 字節跳動開源，工程化程度高</li>
+                        </ol>
+                    </div>
+                    
+                    <div style="text-align: center; margin-top: 2rem;">
+                        <button onclick="showView('overview')" style="background: #667eea; color: white; border: none; padding: 0.75rem 2rem; border-radius: 25px; cursor: pointer; font-size: 1rem;">概要に戻る</button>
+                    </div>
+                </div>
+            `;
+            
+            const detailView = document.getElementById('detail-view');
+            detailView.innerHTML = githubContent;
+            showView('detail');
+        }
+
+        function showSelectionCriteria() {
+            const criteriaContent = `
+                <div class="selection-criteria">
+                    <h2 style="color: #2c3e50; margin-bottom: 1.5rem;">📋 論文選定基準</h2>
+                    
+                    <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px; margin-bottom: 2rem;">
+                        <p><strong>每月從300-400篇論文中精選3-5篇進行深度分析</strong></p>
+                    </div>
+                    
+                    <h3 style="color: #495057;">🎯 評分體系 (總分100分)</h3>
+                    <div style="display: grid; gap: 1rem; margin: 1.5rem 0;">
+                        <div class="criteria-item">
+                            <h4>1. 影響力評估 (30分)</h4>
+                            <ul>
+                                <li><strong>作者團隊 (15分)</strong>: 10+作者頂級團隊、多機構合作</li>
+                                <li><strong>機構聲譽 (15分)</strong>: Microsoft、Google、Meta、Alibaba等知名機構</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="criteria-item">
+                            <h4>2. 技術創新性 (25分)</h4>
+                            <ul>
+                                <li><strong>突破性創新 (15分)</strong>: 全新架構、範式轉變</li>
+                                <li><strong>技術複雜度 (10分)</strong>: 多領域綜合創新</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="criteria-item">
+                            <h4>3. 實用價值 (20分)</h4>
+                            <ul>
+                                <li><strong>開源程度 (10分)</strong>: 代碼、模型、數據開放程度</li>
+                                <li><strong>可複現性 (10分)</strong>: 實現細節完整度</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="criteria-item">
+                            <h4>4. 學術質量 (15分)</h4>
+                            <ul>
+                                <li><strong>實驗驗證 (8分)</strong>: 多データセット完整評估</li>
+                                <li><strong>寫作質量 (7分)</strong>: 結構清晰、描述準確</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="criteria-item">
+                            <h4>5. 研究熱度 (10分)</h4>
+                            <ul>
+                                <li><strong>領域熱度 (5分)</strong>: LLM推論、多模態、Agent等前沿領域</li>
+                                <li><strong>時效性 (5分)</strong>: 代表未來發展方向</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <h3 style="color: #495057;">🏆 等級劃分</h3>
+                    <div style="display: grid; gap: 0.8rem; margin: 1rem 0;">
+                        <div style="background: linear-gradient(90deg, #FFD700, #FFA500); padding: 0.8rem; border-radius: 6px;">
+                            <strong>S級 (85-100分)</strong>: 必選 - 例: Phi-4-reasoning, AgentScope
+                        </div>
+                        <div style="background: linear-gradient(90deg, #87CEEB, #4682B4); padding: 0.8rem; border-radius: 6px; color: white;">
+                            <strong>A級 (70-84分)</strong>: 優先選擇 - 例: DeepSeek-R1 Survey
+                        </div>
+                        <div style="background: linear-gradient(90deg, #98FB98, #32CD32); padding: 0.8rem; border-radius: 6px;">
+                            <strong>B級 (55-69分)</strong>: 考慮選擇 - 技術改進論文
+                        </div>
+                    </div>
+                    
+                    <h3 style="color: #495057;">📝 實際評分示例</h3>
+                    <div style="background: #e3f2fd; padding: 1rem; border-radius: 8px; margin: 1rem 0;">
+                        <h4>AgentScope 1.0 (總分: 90分)</h4>
+                        <ul style="margin: 0.5rem 0;">
+                            <li>影響力: 28/30 (Alibaba, 25作者)</li>
+                            <li>創新性: 23/25 (ReActパラダイム創新)</li>
+                            <li>實用性: 18/20 (完全開源)</li>
+                            <li>學術質量: 13/15 (實驗完整)</li>
+                            <li>研究熱度: 8/10 (Agent領域熱門)</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+            
+            const detailView = document.getElementById('detail-view');
+            detailView.innerHTML = criteriaContent;
+            showView('detail');
+        }
+
+        function loadPapers() {
+            // 這裡可以從API載入更多論文數據
+            console.log('載入論文數據...');
+        }
+
+        // 添加一些交互動畫
+        document.addEventListener('scroll', function() {
+            const cards = document.querySelectorAll('.paper-card');
+            const windowHeight = window.innerHeight;
+            
+            cards.forEach(card => {
+                const cardTop = card.getBoundingClientRect().top;
+                if (cardTop < windowHeight - 100) {
+                    card.style.opacity = '1';
+                    card.style.transform = 'translateY(0)';
+                }
+            });
+        });
+        // ============ 新增功能：数据交互和动态更新 ============
+        
+        // API配置
+        const API_BASE = 'http://localhost:5001/api';
+        
+        // 收藏功能
+        async function toggleFavorite(paperId) {
+            try {
+                const response = await fetch(`${API_BASE}/papers/${paperId}/favorite`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    const btn = document.querySelector(`[data-paper-id="${paperId}"] .favorite-btn`);
+                    if (btn) {
+                        btn.classList.toggle('favorited');
+                        btn.innerHTML = data.favorited ? '⭐ お気に入り登録済み' : '☆ 收藏';
+                    }
+                    updateStatistics();
+                }
+            } catch (error) {
+                console.error('收藏失败:', error);
+            }
+        }
+        
+        // 更新论文状态
+        async function updatePaperStatus(paperId, newStatus) {
+            try {
+                const response = await fetch(`${API_BASE}/papers/${paperId}/status`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({status: newStatus})
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    const card = document.querySelector(`[data-paper-id="${paperId}"]`);
+                    if (card) {
+                        card.dataset.status = newStatus;
+                        updateStatusBadge(card, newStatus);
+                    }
+                    updateStatistics();
+                }
+            } catch (error) {
+                console.error('状态更新失败:', error);
+            }
+        }
+        
+        // 更新统计数据
+        async function updateStatistics() {
+            try {
+                const response = await fetch(`${API_BASE}/stats`);
+                const stats = await response.json();
+                
+                // 更新统计面板
+                document.querySelector('[data-stat="total"]').textContent = stats.total;
+                document.querySelector('[data-stat="completed"]').textContent = stats.completed;
+                document.querySelector('[data-stat="todo"]').textContent = stats.todo;
+                document.querySelector('[data-stat="with-github"]').textContent = stats.with_github;
+                
+                // 更新侧边栏
+                document.querySelector('[data-status="todo"] .category-count').textContent = stats.todo;
+                document.querySelector('[data-status="completed"] .category-count').textContent = stats.completed;
+                document.querySelector('[data-status="reading"] .category-count').textContent = stats.reading || 0;
+            } catch (error) {
+                console.error('统计更新失败:', error);
+            }
+        }
+        
+        // 收集新论文（本地模拟版本）
+        async function collectPapers() {
+            const btn = document.getElementById('collect-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '🔄 収集中...';
+            }
+            
+            try {
+                // 首先尝试API服务器
+                const response = await fetch(`${API_BASE}/collect`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        categories: ['agent-framework', 'speech-audio', 'reasoning'],
+                        days_back: 7
+                    })
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert(`${data.collected} 件の論文を収集し、${data.added} 件を新規追加しました`);
+                    updateStatistics();
+                    location.reload(); // 刷新页面显示新论文
+                    return;
+                }
+            } catch (error) {
+                console.log('APIサーバーが起動していません。モック収集機能を使用します');
+                // API失败时使用本地模拟功能
+                await mockCollectPapers();
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '🔍 收集新论文';
+                }
+            }
+        }
+        
+        // 模拟论文收集功能
+        async function mockCollectPapers() {
+            // 模拟延迟
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            
+            // 模拟新收集的论文数据
+            const mockPapers = [
+                {
+                    title: "AutoCodeRover: Autonomous Program Improvement",
+                    category: "agent-framework",
+                    year: "2025-09",
+                    arxiv: "https://arxiv.org/abs/2409.18000",
+                    github: "https://github.com/nus-apr/auto-code-rover",
+                    summary: "自主程序改进的智能体フレームワーク，能够自动修复代码缺陷和优化程序性能。"
+                },
+                {
+                    title: "SpeechT5 2.0: Unified Speech-Text Pre-training",
+                    category: "speech-audio", 
+                    year: "2025-09",
+                    arxiv: "https://arxiv.org/abs/2409.17500",
+                    summary: "统一的语音-文本预训练模型，实现更好的多模态理解能力。"
+                },
+                {
+                    title: "Reasoning with Retrieval-Augmented Generation",
+                    category: "reasoning",
+                    year: "2025-09", 
+                    arxiv: "https://arxiv.org/abs/2409.16800",
+                    summary: "基于检索增强生成的推論フレームワーク，提升大语言模型的推論准确性。"
+                }
+            ];
+            
+            // 显示收集结果对话框
+            showCollectionResults(mockPapers);
+        }
+        
+        // 显示收集结果
+        function showCollectionResults(papers) {
+            const modalHTML = `
+                <div id="collection-modal" style="
+                    position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+                    background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; 
+                    z-index: 2000;">
+                    <div style="
+                        background: white; padding: 2rem; border-radius: 12px; max-width: 600px; 
+                        max-height: 80vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+                        
+                        <div style="text-align: center; margin-bottom: 1.5rem;">
+                            <h2 style="color: #28a745; margin-bottom: 0.5rem;">🎉 論文収集完了</h2>
+                            <p style="color: #666;">${papers.length} 件の新しい論文をモック収集しました</p>
+                        </div>
+                        
+                        <div style="margin-bottom: 2rem;">
+                            ${papers.map(paper => `
+                                <div style="background: #f8f9fa; padding: 1rem; margin-bottom: 1rem; border-radius: 8px; border-left: 3px solid #667eea;">
+                                    <div style="font-weight: 600; color: #2c3e50; margin-bottom: 0.5rem;">${paper.title}</div>
+                                    <div style="font-size: 0.9rem; color: #666; margin-bottom: 0.5rem;">${paper.summary}</div>
+                                    <div style="display: flex; gap: 1rem; font-size: 0.8rem;">
+                                        <span style="background: #667eea; color: white; padding: 0.2rem 0.5rem; border-radius: 4px;">
+                                            ${getCategoryDisplayName(paper.category)}
+                                        </span>
+                                        <span style="color: #666;">📅 ${paper.year}</span>
+                                        ${paper.github ? '<span style="color: #28a745;">💻 有代码</span>' : ''}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        
+                        <div style="text-align: center;">
+                            <button onclick="closeCollectionModal(); addPapersToDOM(${JSON.stringify(papers).replace(/"/g, '&quot;')})" 
+                                    style="background: #28a745; color: white; border: none; padding: 0.8rem 2rem; 
+                                           border-radius: 6px; cursor: pointer; margin-right: 1rem; font-weight: 500;">
+                                ✅ 添加到论文库
+                            </button>
+                            <button onclick="closeCollectionModal()" 
+                                    style="background: #6c757d; color: white; border: none; padding: 0.8rem 2rem; 
+                                           border-radius: 6px; cursor: pointer; font-weight: 500;">
+                                ❌ 取消
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.body.insertAdjacentHTML('beforeend', modalHTML);
+        }
+        
+        // 关闭收集结果模态框
+        function closeCollectionModal() {
+            const modal = document.getElementById('collection-modal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+        
+        // 获取类别显示名称
+        function getCategoryDisplayName(category) {
+            const names = {
+                'agent-framework': '智能体フレームワーク',
+                'speech-audio': '语音技术',
+                'reasoning': '推論',
+                'multimodal': '多模态',
+                'reinforcement-learning': '强化学习'
+            };
+            return names[category] || category;
+        }
+        
+        // 将收集的论文添加到DOM中
+        function addPapersToDOM(papers) {
+            const papersGrid = document.querySelector('.papers-grid');
+            if (!papersGrid) return;
+            
+            let addedCount = 0;
+            papers.forEach(paper => {
+                const paperHTML = createPaperHTML(paper);
+                papersGrid.insertAdjacentHTML('afterbegin', paperHTML);
+                addedCount++;
+            });
+            
+            // 更新统计
+            updateLocalStatistics(addedCount);
+            
+            alert(`✅ 成功添加 ${addedCount} 篇论文到您的论文库！`);
+            
+            // 如果当前在总览页面，刷新显示
+            if (document.getElementById('overview-view').style.display !== 'none') {
+                showView('overview');
+            }
+        }
+        
+        // 创建论文HTML
+        function createPaperHTML(paper) {
+            const paperId = `mock_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+            return `
+                <div class="paper-card" data-category="${paper.category}" data-year="${paper.year}" data-status="todo" style="margin-bottom: 1rem;">
+                    <div class="paper-header">
+                        <h3 class="paper-title">${paper.title}</h3>
+                        <div class="paper-meta">
+                            <div class="meta-item">
+                                <span>📅</span>
+                                <span>${paper.year}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span>🏷️</span>
+                                <span>${getCategoryDisplayName(paper.category)}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span>📋</span>
+                                <span>新收集</span>
+                            </div>
+                            ${paper.github ? `
+                            <div class="meta-item" style="color: #28a745; font-weight: bold;">
+                                <span>💻</span>
+                                <span>有代码</span>
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                    <div class="paper-summary">${paper.summary}</div>
+                    <div class="paper-actions">
+                        <button class="btn favorite-btn" onclick="toggleFavorite('${paperId}')" data-paper-id="${paperId}">
+                            <span>☆</span>お気に入り
+                        </button>
+                        <button class="btn btn-primary" onclick="showDetail('${paperId}')">
+                            <span>📖</span>詳細分析
+                        </button>
+                        <button class="btn btn-secondary" onclick="window.open('${paper.arxiv}', '_blank')">
+                            <span>📚</span>論文を読む
+                        </button>
+                        ${paper.github ? `
+                        <button class="btn" onclick="window.open('${paper.github}', '_blank')" 
+                                style="background: #28a745; color: white; border: 1px solid #28a745; padding: 0.5rem 0.8rem; font-size: 0.8rem;">
+                            <span>💻</span>GitHub
+                        </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+        
+        // 更新本地统计
+        function updateLocalStatistics(addedCount) {
+            const totalElement = document.querySelector('[data-stat="total"]');
+            const todoElement = document.querySelector('[data-stat="todo"]');
+            
+            if (totalElement && todoElement) {
+                const currentTotal = parseInt(totalElement.textContent);
+                const currentTodo = parseInt(todoElement.textContent);
+                
+                totalElement.textContent = currentTotal + addedCount;
+                todoElement.textContent = currentTodo + addedCount;
+            }
+        }
+        
+        // 收藏管理
+        const favorites = new Set(JSON.parse(localStorage.getItem('paper-favorites') || '[]'));
+        
+        // 保存收藏状态到本地存储
+        function saveFavorites() {
+            localStorage.setItem('paper-favorites', JSON.stringify([...favorites]));
+        }
+        
+        // 页面加载时恢复收藏状态
+        function restoreFavorites() {
+            favorites.forEach(paperId => {
+                const btn = document.querySelector(`[data-paper-id="${paperId}"] .favorite-btn`);
+                const card = document.querySelector(`[data-paper-id="${paperId}"]`);
+                if (btn && card) {
+                    btn.classList.add('favorited');
+                    btn.innerHTML = '⭐ お気に入り登録済み';
+                    card.classList.add('favorited');
+                }
+            });
+            updateFavoriteCount();
+        }
+        
+        // 切换收藏状态（本地版本）
+        function toggleFavorite(paperId) {
+            const btn = document.querySelector(`[data-paper-id="${paperId}"] .favorite-btn`);
+            const card = document.querySelector(`[data-paper-id="${paperId}"]`);
+            
+            if (!btn || !card) return;
+            
+            if (favorites.has(paperId)) {
+                favorites.delete(paperId);
+                btn.classList.remove('favorited');
+                btn.innerHTML = '☆ 收藏';
+                card.classList.remove('favorited');
+            } else {
+                favorites.add(paperId);
+                btn.classList.add('favorited');
+                btn.innerHTML = '⭐ お気に入り登録済み';
+                card.classList.add('favorited');
+            }
+            
+            saveFavorites();
+            updateFavoriteCount();
+        }
+        
+        // 更新收藏数量统计
+        function updateFavoriteCount() {
+            const count = favorites.size;
+            const element = document.querySelector('[data-stat="favorited"]');
+            if (element) {
+                element.textContent = count;
+            }
+        }
+        
+        // 显示收藏视图
+        function showFavorites() {
+            showView('overview');
+            const cards = document.querySelectorAll('.paper-card');
+            let visibleCount = 0;
+            
+            cards.forEach(card => {
+                const paperId = card.querySelector('[data-paper-id]')?.dataset.paperId;
+                if (paperId && favorites.has(paperId)) {
+                    card.style.display = 'block';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+            
+            // 如果没有收藏的论文，显示提示
+            if (visibleCount === 0) {
+                showEmptyFavorites();
+            }
+            
+            // 更新导航状态
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            document.querySelector('[data-view="favorites"]').classList.add('active');
+        }
+        
+        // 显示空收藏提示
+        function showEmptyFavorites() {
+            const emptyHTML = `
+                <div style="text-align: center; padding: 4rem 2rem; color: #666;">
+                    <div style="font-size: 4rem; margin-bottom: 1rem;">📚</div>
+                    <h3 style="color: #495057; margin-bottom: 1rem;">お気に入りの論文がありません</h3>
+                    <p>論文カードの ☆ ボタンをクリックしてお気に入りに登録</p>
+                    <button onclick="showView('overview'); filterByStatus('all')" 
+                            style="margin-top: 1rem; padding: 0.5rem 1rem; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                        全ての論文を見る
+                    </button>
+                </div>
+            `;
+            document.getElementById('overview-view').innerHTML = emptyHTML;
+        }
+        
+        // 显示时间线视图（基于HTML数据）
+        function showTimeline() {
+            const cards = document.querySelectorAll('.paper-card');
+            const timelineData = {};
+            
+            // 收集并按年份月份分组
+            cards.forEach(card => {
+                const year = card.dataset.year;
+                const title = card.querySelector('.paper-title')?.textContent || '';
+                const category = card.dataset.category?.split(' ')[0] || 'other';
+                const status = card.dataset.status || 'todo';
+                const paperId = card.querySelector('[data-paper-id]')?.dataset.paperId;
+                const isFavorited = paperId && favorites.has(paperId);
+                
+                if (year && year !== 'undefined') {
+                    if (!timelineData[year]) {
+                        timelineData[year] = [];
+                    }
+                    timelineData[year].push({
+                        title,
+                        category,
+                        status,
+                        favorited: isFavorited,
+                        paperId
+                    });
+                }
+            });
+            
+            // 生成时间线HTML
+            let timelineHTML = `
+                <div class="timeline-container" style="padding: 2rem;">
+                    <h2 style="color: #2c3e50; margin-bottom: 2rem;">📅 论文时间线</h2>
+                    <div style="display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap;">
+                        <button onclick="filterTimelineByStatus('all')" class="timeline-filter-btn active" data-filter="all" 
+                                style="padding: 0.5rem 1rem; border: 1px solid #ddd; background: #667eea; color: white; border-radius: 4px; cursor: pointer;">
+                            全部
+                        </button>
+                        <button onclick="filterTimelineByStatus('todo')" class="timeline-filter-btn" data-filter="todo" 
+                                style="padding: 0.5rem 1rem; border: 1px solid #ddd; background: white; color: #333; border-radius: 4px; cursor: pointer;">
+                            待读
+                        </button>
+                        <button onclick="filterTimelineByStatus('completed')" class="timeline-filter-btn" data-filter="completed" 
+                                style="padding: 0.5rem 1rem; border: 1px solid #ddd; background: white; color: #333; border-radius: 4px; cursor: pointer;">
+                            完了
+                        </button>
+                        <button onclick="filterTimelineByStatus('favorited')" class="timeline-filter-btn" data-filter="favorited" 
+                                style="padding: 0.5rem 1rem; border: 1px solid #ddd; background: white; color: #333; border-radius: 4px; cursor: pointer;">
+                            收藏
+                        </button>
+                    </div>
+                    <div class="timeline">
+            `;
+            
+            // 按年份排序
+            const sortedYears = Object.keys(timelineData).sort((a, b) => b.localeCompare(a));
+            
+            sortedYears.forEach(year => {
+                const papers = timelineData[year];
+                const todoCount = papers.filter(p => p.status === 'todo').length;
+                const completedCount = papers.filter(p => p.status === 'completed').length;
+                const favoritedCount = papers.filter(p => p.favorited).length;
+                
+                timelineHTML += `
+                    <div class="timeline-year" style="margin-bottom: 3rem;">
+                        <h3 style="color: #667eea; margin-bottom: 1.5rem; border-bottom: 2px solid #667eea; padding-bottom: 0.5rem;">
+                            ${year} 
+                            <span style="font-size: 0.8rem; color: #666;">
+                                (${papers.length}篇 | ✅${completedCount} 📋${todoCount} ⭐${favoritedCount})
+                            </span>
+                        </h3>
+                        <div class="timeline-papers">
+                `;
+                
+                papers.forEach(paper => {
+                    const statusColor = {
+                        'completed': '#28a745',
+                        'reading': '#ffc107',
+                        'todo': '#6c757d'
+                    }[paper.status] || '#6c757d';
+                    
+                    const statusText = {
+                        'completed': '完了',
+                        'reading': '在读',
+                        'todo': '待读'
+                    }[paper.status] || '待读';
+                    
+                    const categoryIcon = {
+                        'agent-framework': '🤖',
+                        'multimodal': '🎭',
+                        'reasoning': '🧠',
+                        'survey': '📊',
+                        'reinforcement-learning': '🎮',
+                        'video-generation': '🎬',
+                        'other': '📄'
+                    }[paper.category] || '📄';
+                    
+                    timelineHTML += `
+                        <div class="timeline-paper" data-status="${paper.status}" data-favorited="${paper.favorited}" 
+                             style="background: white; padding: 1.5rem; margin-bottom: 1rem; border-radius: 12px; 
+                                    border-left: 4px solid ${statusColor}; box-shadow: 0 2px 8px rgba(0,0,0,0.1); 
+                                    transition: transform 0.2s;">
+                            <div style="display: flex; justify-content: between; align-items: flex-start; gap: 1rem;">
+                                <div style="flex: 1;">
+                                    <div style="font-weight: 600; color: #2c3e50; margin-bottom: 0.5rem;">${paper.title}</div>
+                                    <div style="color: #666; font-size: 0.9rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+                                        <span>${categoryIcon} ${paper.category}</span>
+                                        <span style="color: ${statusColor}; font-weight: 500;">📋 ${statusText}</span>
+                                        ${paper.favorited ? '<span style="color: #f39c12;">⭐ お気に入り登録済み</span>' : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                timelineHTML += `
+                        </div>
+                    </div>
+                `;
+            });
+            
+            timelineHTML += `
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('detail-view').innerHTML = timelineHTML;
+            showView('detail');
+            
+            // 更新导航
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            document.querySelector('[data-view="timeline"]').classList.add('active');
+        }
+        
+        // 时间线过滤功能
+        function filterTimelineByStatus(filter) {
+            const papers = document.querySelectorAll('.timeline-paper');
+            const filterBtns = document.querySelectorAll('.timeline-filter-btn');
+            
+            // 更新按钮状态
+            filterBtns.forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.style.background = '#667eea';
+                    btn.style.color = 'white';
+                    btn.classList.add('active');
+                } else {
+                    btn.style.background = 'white';
+                    btn.style.color = '#333';
+                    btn.classList.remove('active');
+                }
+            });
+            
+            // 过滤论文
+            papers.forEach(paper => {
+                const status = paper.dataset.status;
+                const favorited = paper.dataset.favorited === 'true';
+                
+                let shouldShow = false;
+                
+                switch(filter) {
+                    case 'all':
+                        shouldShow = true;
+                        break;
+                    case 'todo':
+                        shouldShow = status === 'todo';
+                        break;
+                    case 'completed':
+                        shouldShow = status === 'completed';
+                        break;
+                    case 'favorited':
+                        shouldShow = favorited;
+                        break;
+                }
+                
+                paper.style.display = shouldShow ? 'block' : 'none';
+            });
+            
+            // 隐藏空的年份
+            const years = document.querySelectorAll('.timeline-year');
+            years.forEach(year => {
+                const visiblePapers = year.querySelectorAll('.timeline-paper[style*="block"], .timeline-paper:not([style*="none"])');
+                year.style.display = visiblePapers.length > 0 ? 'block' : 'none';
+            });
+        }
+        
+        // 显示分析视图（基于HTML数据）
+        function showAnalytics() {
+            const cards = document.querySelectorAll('.paper-card');
+            const analytics = analyzeLocalData(cards);
+            
+            let analyticsHTML = `
+                <div class="analytics-container" style="padding: 2rem;">
+                    <h2 style="color: #2c3e50; margin-bottom: 2rem;">📊 数据分析</h2>
+                    
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+                        <!-- 完成率 -->
+                        <div style="background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+                            <h3 style="color: #495057; margin-bottom: 1rem;">📈 研究进度</h3>
+                            <div style="font-size: 2.5rem; font-weight: bold; color: #28a745; margin-bottom: 0.5rem;">${analytics.completion_rate}%</div>
+                            <div style="color: #666; margin-bottom: 1rem;">完了 ${analytics.completed} / ${analytics.total} 篇</div>
+                            <div style="background: #e9ecef; border-radius: 8px; height: 8px; overflow: hidden;">
+                                <div style="width: ${analytics.completion_rate}%; background: linear-gradient(135deg, #28a745, #20c997); height: 100%;"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- GitHub覆盖率 -->
+                        <div style="background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+                            <h3 style="color: #495057; margin-bottom: 1rem;">💻 代码可用性</h3>
+                            <div style="font-size: 2.5rem; font-weight: bold; color: #667eea; margin-bottom: 0.5rem;">${analytics.github_rate}%</div>
+                            <div style="color: #666; margin-bottom: 1rem;">${analytics.with_github} 篇有GitHub代码</div>
+                            <div style="background: #e9ecef; border-radius: 8px; height: 8px; overflow: hidden;">
+                                <div style="width: ${analytics.github_rate}%; background: linear-gradient(135deg, #667eea, #764ba2); height: 100%;"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- 收藏率 -->
+                        <div style="background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+                            <h3 style="color: #495057; margin-bottom: 1rem;">⭐ 收藏情况</h3>
+                            <div style="font-size: 2.5rem; font-weight: bold; color: #f39c12; margin-bottom: 0.5rem;">${analytics.favorite_rate}%</div>
+                            <div style="color: #666; margin-bottom: 1rem;">${analytics.favorited} 篇已收藏</div>
+                            <div style="background: #e9ecef; border-radius: 8px; height: 8px; overflow: hidden;">
+                                <div style="width: ${analytics.favorite_rate}%; background: linear-gradient(135deg, #f39c12, #e67e22); height: 100%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 状态分布圆环图 -->
+                    <div style="background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 2rem;">
+                        <h3 style="color: #495057; margin-bottom: 1.5rem;">📋 状态分布</h3>
+                        <div style="display: flex; justify-content: space-around; align-items: center;">
+                            <div style="text-align: center;">
+                                <div style="font-size: 2rem; font-weight: bold; color: #6c757d;">${analytics.todo}</div>
+                                <div style="color: #666; font-size: 0.9rem;">待读</div>
+                                <div style="width: 60px; height: 4px; background: #6c757d; border-radius: 2px; margin: 0.5rem auto;"></div>
+                            </div>
+                            <div style="text-align: center;">
+                                <div style="font-size: 2rem; font-weight: bold; color: #ffc107;">${analytics.reading}</div>
+                                <div style="color: #666; font-size: 0.9rem;">在读</div>
+                                <div style="width: 60px; height: 4px; background: #ffc107; border-radius: 2px; margin: 0.5rem auto;"></div>
+                            </div>
+                            <div style="text-align: center;">
+                                <div style="font-size: 2rem; font-weight: bold; color: #28a745;">${analytics.completed}</div>
+                                <div style="color: #666; font-size: 0.9rem;">完成</div>
+                                <div style="width: 60px; height: 4px; background: #28a745; border-radius: 2px; margin: 0.5rem auto;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 热门类别 -->
+                    <div style="background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 2rem;">
+                        <h3 style="color: #495057; margin-bottom: 1.5rem;">🏆 研究领域分布</h3>
+                        <div style="display: grid; gap: 1rem;">
+            `;
+            
+            analytics.categories.forEach(([category, count], index) => {
+                const percentage = ((count / analytics.total) * 100).toFixed(1);
+                const categoryInfo = {
+                    'agent-framework': { name: '智能体フレームワーク', icon: '🤖', color: '#667eea' },
+                    'multimodal': { name: '多模态', icon: '🎭', color: '#e74c3c' },
+                    'reasoning': { name: '推論', icon: '🧠', color: '#9b59b6' },
+                    'survey': { name: '综述', icon: '📊', color: '#3498db' },
+                    'reinforcement-learning': { name: '强化学习', icon: '🎮', color: '#e67e22' },
+                    'video-generation': { name: '视频生成', icon: '🎬', color: '#2ecc71' },
+                    'other': { name: '其他', icon: '📄', color: '#95a5a6' }
+                };
+                
+                const info = categoryInfo[category] || categoryInfo['other'];
+                
+                analyticsHTML += `
+                    <div style="display: flex; align-items: center; padding: 0.5rem;">
+                        <div style="width: 40px; text-align: center; font-size: 1.2rem;">${info.icon}</div>
+                        <div style="width: 150px; font-weight: 500; color: #2c3e50;">${index + 1}. ${info.name}</div>
+                        <div style="flex: 1; background: #f8f9fa; border-radius: 20px; height: 20px; margin: 0 1rem; position: relative; overflow: hidden;">
+                            <div style="width: ${percentage}%; background: ${info.color}; height: 100%; border-radius: 20px; transition: width 0.3s ease;"></div>
+                        </div>
+                        <div style="width: 80px; text-align: right; color: #666;">
+                            <span style="font-weight: 600;">${count}</span> 篇 
+                            <span style="font-size: 0.8rem;">(${percentage}%)</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            analyticsHTML += `
+                        </div>
+                    </div>
+                    
+                    <!-- 年份趋势 -->
+                    <div style="background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+                        <h3 style="color: #495057; margin-bottom: 1.5rem;">📅 年份趋势</h3>
+                        <div style="display: grid; gap: 0.8rem;">
+            `;
+            
+            analytics.years.forEach(([year, count]) => {
+                const percentage = ((count / analytics.total) * 100).toFixed(1);
+                analyticsHTML += `
+                    <div style="display: flex; align-items: center;">
+                        <div style="width: 80px; font-weight: 500; color: #2c3e50;">${year}</div>
+                        <div style="flex: 1; background: #f8f9fa; border-radius: 10px; height: 16px; margin: 0 1rem; position: relative; overflow: hidden;">
+                            <div style="width: ${percentage}%; background: linear-gradient(135deg, #667eea, #764ba2); height: 100%; border-radius: 10px;"></div>
+                        </div>
+                        <div style="width: 100px; text-align: right; color: #666;">
+                            <span style="font-weight: 600;">${count}</span> 篇 <span style="font-size: 0.8rem;">(${percentage}%)</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            analyticsHTML += `
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('detail-view').innerHTML = analyticsHTML;
+            showView('detail');
+            
+            // 更新导航
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            document.querySelector('[data-view="analytics"]').classList.add('active');
+        }
+        
+        // 分析本地数据
+        function analyzeLocalData(cards) {
+            const data = {
+                total: cards.length,
+                completed: 0,
+                reading: 0,
+                todo: 0,
+                with_github: 0,
+                favorited: favorites.size,
+                categories: {},
+                years: {}
+            };
+            
+            cards.forEach(card => {
+                const status = card.dataset.status || 'todo';
+                const category = card.dataset.category?.split(' ')[0] || 'other';
+                const year = card.dataset.year || 'unknown';
+                const hasGithub = card.querySelector('.paper-actions').innerHTML.includes('GitHub');
+                
+                // 状态统计
+                data[status] = (data[status] || 0) + 1;
+                
+                // GitHub统计
+                if (hasGithub) data.with_github++;
+                
+                // 类别统计
+                data.categories[category] = (data.categories[category] || 0) + 1;
+                
+                // 年份统计
+                if (year !== 'unknown') {
+                    data.years[year] = (data.years[year] || 0) + 1;
+                }
+            });
+            
+            // 计算百分比
+            data.completion_rate = data.total > 0 ? Math.round((data.completed / data.total) * 100) : 0;
+            data.github_rate = data.total > 0 ? Math.round((data.with_github / data.total) * 100) : 0;
+            data.favorite_rate = data.total > 0 ? Math.round((data.favorited / data.total) * 100) : 0;
+            
+            // 排序
+            data.categories = Object.entries(data.categories).sort((a, b) => b[1] - a[1]);
+            data.years = Object.entries(data.years).sort((a, b) => b[0].localeCompare(a[0]));
+            
+            return data;
+        }
+        
+        // 修改导航事件监听器
+        document.addEventListener('DOMContentLoaded', function() {
+            // 为导航链接添加新的处理
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const view = this.dataset.view;
+                    
+                    switch(view) {
+                        case 'overview':
+                            showView('overview');
+                            filterByStatus('all');
+                            break;
+                        case 'favorites':
+                            showFavorites();
+                            break;
+                        case 'timeline':
+                            showTimeline();
+                            break;
+                        case 'analytics':
+                            showAnalytics();
+                            break;
+                    }
+                    
+                    // 更新活动状态
+                    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+        });
+        
+        // 添加收集按钮到页面
+        function addCollectButton() {
+            const navbar = document.querySelector('.nav-menu');
+            if (navbar && !document.getElementById('collect-btn')) {
+                const collectBtn = document.createElement('button');
+                collectBtn.id = 'collect-btn';
+                collectBtn.className = 'btn btn-primary';
+                collectBtn.innerHTML = '🔍 新しい論文を収集';
+                collectBtn.style.marginLeft = 'auto';
+                collectBtn.onclick = collectPapers;
+                navbar.parentElement.appendChild(collectBtn);
+            }
+        }
+        
+        // 页面加载时初始化
+        window.addEventListener('load', function() {
+            addCollectButton();
+            restoreFavorites();
+        });
+        
+    </script>
+</body>
+</html>

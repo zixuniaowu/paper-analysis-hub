@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>论文收集调试</title>
+</head>
+<body>
+    <h2>论文收集调试页面</h2>
+    <button onclick="debugCollectPapers()">调试收集功能</button>
+    <button onclick="checkFlags()">检查标志位</button>
+    
+    <div id="debugResults"></div>
+
+    <script>
+        function debugCollectPapers() {
+            const results = document.getElementById('debugResults');
+            results.innerHTML = '<h3>开始调试...</h3>';
+            
+            // 模拟点击收集按钮的行为
+            console.log('=== 开始调试论文收集功能 ===');
+            
+            // 检查函数是否存在
+            if (typeof collectPapers !== 'undefined') {
+                console.log('✓ collectPapers函数存在');
+                results.innerHTML += '<p>✓ collectPapers函数存在</p>';
+                
+                // 调用函数
+                try {
+                    collectPapers();
+                    console.log('✓ collectPapers()调用成功');
+                    results.innerHTML += '<p>✓ collectPapers()调用成功</p>';
+                } catch (error) {
+                    console.log('✗ collectPapers()调用失败:', error);
+                    results.innerHTML += '<p>✗ collectPapers()调用失败: ' + error.message + '</p>';
+                }
+            } else {
+                console.log('✗ collectPapers函数不存在');
+                results.innerHTML += '<p>✗ collectPapers函数不存在</p>';
+            }
+            
+            // 检查页面内容
+            setTimeout(() => {
+                const overviewView = document.getElementById('overview-view');
+                if (overviewView) {
+                    const content = overviewView.innerHTML;
+                    if (content.includes('論文収集センター')) {
+                        console.log('✓ 收集中心页面显示正确');
+                        results.innerHTML += '<p>✓ 收集中心页面显示正确</p>';
+                    } else {
+                        console.log('✗ 收集中心页面未显示，当前内容:', content.substring(0, 200));
+                        results.innerHTML += '<p>✗ 收集中心页面未显示</p>';
+                    }
+                } else {
+                    console.log('✗ 找不到overview-view元素');
+                    results.innerHTML += '<p>✗ 找不到overview-view元素</p>';
+                }
+            }, 1000);
+        }
+        
+        function checkFlags() {
+            const results = document.getElementById('debugResults');
+            results.innerHTML = '<h3>检查标志位状态...</h3>';
+            
+            if (typeof isShowingCollectionPage !== 'undefined') {
+                console.log('isShowingCollectionPage:', isShowingCollectionPage);
+                results.innerHTML += '<p>isShowingCollectionPage: ' + isShowingCollectionPage + '</p>';
+            } else {
+                console.log('isShowingCollectionPage变量未定义');
+                results.innerHTML += '<p>isShowingCollectionPage变量未定义</p>';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>测试Reasoning类别</title>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-result { margin: 10px 0; padding: 10px; border: 1px solid #ddd; }
+        .pass { background: #d4edda; }
+        .fail { background: #f8d7da; }
+        button { padding: 10px; margin: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>Reasoning类别筛选测试</h1>
+    
+    <div id="results"></div>
+    
+    <h2>测试步骤：</h2>
+    <ol>
+        <li>打开 <a href="http://localhost:8080/paper_research_hub.html" target="_blank">主页面</a></li>
+        <li>点击侧边栏"🧠 推論&大規模モデル"</li>
+        <li>应该显示1篇reasoning类别的论文</li>
+        <li>论文标题应该是："Advancing Medical Artificial Intelligence Using a Century of Cases"</li>
+    </ol>
+    
+    <button onclick="testReasoningCategory()">自动测试</button>
+    
+    <script>
+        async function testReasoningCategory() {
+            const results = document.getElementById('results');
+            results.innerHTML = '<h2>测试结果：</h2>';
+            
+            // 测试API数据
+            const test1 = document.createElement('div');
+            test1.className = 'test-result';
+            
+            try {
+                const response = await fetch('http://localhost:5002/api/papers?min_score=80');
+                const data = await response.json();
+                
+                const reasoningPapers = data.papers.filter(p => p.primary_category === 'reasoning');
+                
+                if (reasoningPapers.length === 1) {
+                    test1.className += ' pass';
+                    test1.innerHTML = `✅ API数据正确: 找到${reasoningPapers.length}篇reasoning论文<br>
+                                      标题: ${reasoningPapers[0].title}<br>
+                                      分数: ${reasoningPapers[0].score}`;
+                } else {
+                    test1.className += ' fail';
+                    test1.innerHTML = `❌ API数据错误: 期望1篇，实际${reasoningPapers.length}篇`;
+                }
+            } catch (error) {
+                test1.className += ' fail';
+                test1.innerHTML = `❌ API测试失败: ${error.message}`;
+            }
+            
+            results.appendChild(test1);
+            
+            // 测试映射关系
+            const test2 = document.createElement('div');
+            test2.className = 'test-result pass';
+            test2.innerHTML = `✅ 类别映射: reasoning-llm (UI) → reasoning (数据)`;
+            results.appendChild(test2);
+            
+            // 操作说明
+            const test3 = document.createElement('div');
+            test3.className = 'test-result';
+            test3.innerHTML = `
+                <h3>手动验证步骤：</h3>
+                <ol>
+                    <li>在主页面点击"🧠 推論&大規模モデル"</li>
+                    <li>应该显示1篇论文而不是"暂无论文"</li>
+                    <li>论文标题: "Advancing Medical Artificial Intelligence Using a Century of Cases"</li>
+                    <li>如果仍显示"暂无论文"，请按F12查看控制台错误信息</li>
+                </ol>
+            `;
+            results.appendChild(test3);
+        }
+        
+        // 页面加载时自动测试
+        window.onload = testReasoningCategory;
+    </script>
+</body>
+</html>

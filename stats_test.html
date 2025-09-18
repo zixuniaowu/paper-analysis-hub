@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>统计测试页面</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 20px 0; }
+        .stat-box { border: 1px solid #ddd; padding: 15px; border-radius: 8px; }
+        .stat-number { font-size: 2em; font-weight: bold; color: #007bff; }
+        .category-count { background: #f0f0f0; padding: 2px 8px; border-radius: 4px; margin-left: 10px; }
+    </style>
+</head>
+<body>
+    <h1>📊 统计数据测试</h1>
+    <button onclick="loadStats()">🔄 刷新统计</button>
+    
+    <div class="stats-grid">
+        <div class="stat-box">
+            <h3>📈 总体统计</h3>
+            <div>总论文数: <span class="stat-number" id="totalPapers">-</span></div>
+            <div>完成: <span id="completed">-</span></div>
+            <div>待读: <span id="todo">-</span></div>
+            <div>GitHub项目: <span id="withGithub">-</span></div>
+        </div>
+        
+        <div class="stat-box">
+            <h3>🏷️ 主要类别</h3>
+            <div>Agent Framework: <span class="category-count" id="agent">-</span></div>
+            <div>NLP: <span class="category-count" id="nlp">-</span></div>
+            <div>Computer Vision: <span class="category-count" id="cv">-</span></div>
+            <div>Machine Learning: <span class="category-count" id="ml">-</span></div>
+            <div>Multimodal: <span class="category-count" id="multimodal">-</span></div>
+        </div>
+        
+        <div class="stat-box">
+            <h3>📅 月度统计</h3>
+            <div>2025-09: <span class="category-count" id="sep2025">-</span></div>
+            <div>2025-08: <span class="category-count" id="aug2025">-</span></div>
+            <div>2025-07: <span class="category-count" id="jul2025">-</span></div>
+            <div>2025-06: <span class="category-count" id="jun2025">-</span></div>
+            <div>2025-05: <span class="category-count" id="may2025">-</span></div>
+        </div>
+    </div>
+
+    <div id="rawData" style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+        <h3>🔍 原始数据</h3>
+        <pre id="jsonData">点击"刷新统计"查看数据...</pre>
+    </div>
+
+    <script>
+        async function loadStats() {
+            try {
+                console.log('Loading stats from API...');
+                const response = await fetch('http://localhost:5002/api/stats');
+                const stats = await response.json();
+                console.log('Stats loaded:', stats);
+                
+                // 更新总体统计
+                document.getElementById('totalPapers').textContent = stats.total;
+                document.getElementById('completed').textContent = stats.completed;
+                document.getElementById('todo').textContent = stats.todo;
+                document.getElementById('withGithub').textContent = stats.with_github;
+                
+                // 更新类别统计
+                document.getElementById('agent').textContent = stats.categories['agent-framework'] || 0;
+                document.getElementById('nlp').textContent = stats.categories['nlp'] || 0;
+                document.getElementById('cv').textContent = stats.categories['computer-vision'] || 0;
+                document.getElementById('ml').textContent = stats.categories['machine-learning'] || 0;
+                document.getElementById('multimodal').textContent = stats.categories['multimodal'] || 0;
+                
+                // 更新月度统计
+                document.getElementById('sep2025').textContent = stats.monthly_count['2025-09'] || 0;
+                document.getElementById('aug2025').textContent = stats.monthly_count['2025-08'] || 0;
+                document.getElementById('jul2025').textContent = stats.monthly_count['2025-07'] || 0;
+                document.getElementById('jun2025').textContent = stats.monthly_count['2025-06'] || 0;
+                document.getElementById('may2025').textContent = stats.monthly_count['2025-05'] || 0;
+                
+                // 显示原始数据
+                document.getElementById('jsonData').textContent = JSON.stringify(stats, null, 2);
+                
+            } catch (error) {
+                console.error('加载统计数据时出错:', error);
+                document.getElementById('jsonData').textContent = `错误: ${error.message}`;
+            }
+        }
+
+        // 页面加载时自动执行
+        document.addEventListener('DOMContentLoaded', loadStats);
+    </script>
+</body>
+</html>

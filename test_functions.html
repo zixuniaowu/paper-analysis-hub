@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>功能测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .test-item {
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .pass {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .fail {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        button {
+            margin: 5px;
+            padding: 10px 20px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>论文研究平台功能测试</h1>
+    
+    <div id="test-results"></div>
+    
+    <button onclick="runAllTests()">运行所有测试</button>
+    
+    <script>
+        const apiUrl = 'http://localhost:5002/api';
+        const results = document.getElementById('test-results');
+        
+        async function testAPI(endpoint, expectedFields) {
+            try {
+                const response = await fetch(apiUrl + endpoint);
+                const data = await response.json();
+                
+                let passed = true;
+                for (let field of expectedFields) {
+                    if (!(field in data)) {
+                        passed = false;
+                        break;
+                    }
+                }
+                
+                return {
+                    passed,
+                    message: passed ? 
+                        `✓ ${endpoint} 返回正确数据` : 
+                        `✗ ${endpoint} 缺少字段: ${expectedFields.join(', ')}`
+                };
+            } catch (error) {
+                return {
+                    passed: false,
+                    message: `✗ ${endpoint} 请求失败: ${error.message}`
+                };
+            }
+        }
+        
+        async function runAllTests() {
+            results.innerHTML = '<h2>测试结果：</h2>';
+            
+            // 测试1: 获取所有论文
+            const test1 = await testAPI('/papers', ['count', 'papers']);
+            addResult('测试1: 获取所有论文', test1);
+            
+            // 测试2: 获取高质量论文
+            const test2 = await testAPI('/papers?min_score=80', ['count', 'papers']);
+            addResult('测试2: 获取80分以上论文', test2);
+            
+            // 测试3: 获取统计数据
+            const test3 = await testAPI('/stats', ['total_papers', 'average_score']);
+            addResult('测试3: 获取统计数据', test3);
+            
+            // 测试4: 分数筛选功能
+            const scoreTests = [85, 70, 55, 0];
+            for (let score of scoreTests) {
+                const test = await testAPI(`/papers?min_score=${score}`, ['count', 'papers']);
+                addResult(`测试4.${score}: 筛选${score}分以上论文`, test);
+            }
+            
+            // 测试5: 验证论文数量递增
+            const response0 = await fetch(apiUrl + '/papers?min_score=0');
+            const data0 = await response0.json();
+            const response80 = await fetch(apiUrl + '/papers?min_score=80');
+            const data80 = await response80.json();
+            
+            const test5 = {
+                passed: data0.count >= data80.count,
+                message: data0.count >= data80.count ? 
+                    `✓ 论文数量递增正确 (0分: ${data0.count}, 80分: ${data80.count})` : 
+                    `✗ 论文数量递增错误`
+            };
+            addResult('测试5: 验证筛选逻辑', test5);
+        }
+        
+        function addResult(testName, result) {
+            const div = document.createElement('div');
+            div.className = 'test-item ' + (result.passed ? 'pass' : 'fail');
+            div.innerHTML = `<strong>${testName}</strong><br>${result.message}`;
+            results.appendChild(div);
+        }
+        
+        // 页面加载时自动运行测试
+        window.onload = () => {
+            runAllTests();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>调试测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; line-height: 1.6; }
+        .controls { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 8px; }
+        .paper-card { border: 1px solid #ccc; margin: 10px 0; padding: 15px; border-radius: 8px; }
+        .debug-info { background: #f0f8ff; padding: 10px; margin: 10px 0; border-radius: 4px; font-size: 0.9em; }
+        .score-high { color: #28a745; font-weight: bold; }
+        .score-medium { color: #17a2b8; font-weight: bold; }
+        .score-low { color: #ffc107; font-weight: bold; }
+        .score-very-low { color: #dc3545; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>🔍 调试测试页面</h1>
+    
+    <div class="controls">
+        <h3>分数控制</h3>
+        <label>分数阈值: <span id="thresholdDisplay">30</span></label><br>
+        <input type="range" id="threshold" min="0" max="100" value="30" style="width: 300px;" oninput="updateThreshold(this.value)">
+        <button onclick="loadPapers()">🔄 刷新数据</button>
+    </div>
+    
+    <div class="debug-info" id="debugInfo">
+        调试信息将显示在这里...
+    </div>
+    
+    <div class="debug-info">
+        <h4>📊 分数统计（实时）</h4>
+        <div>S级 (85-100分): <span id="sCount">-</span> 篇</div>
+        <div>A级 (70-84分): <span id="aCount">-</span> 篇</div>
+        <div>B级 (55-69分): <span id="bCount">-</span> 篇</div>
+        <div>C级 (<55分): <span id="cCount">-</span> 篇</div>
+        <div><strong>当前阈值显示: <span id="currentCount">-</span> 篇</strong></div>
+    </div>
+    
+    <div id="papersContainer">
+        <!-- 论文将显示在这里 -->
+    </div>
+
+    <script>
+        let currentThreshold = 30;
+
+        function updateThreshold(value) {
+            currentThreshold = parseInt(value);
+            document.getElementById('thresholdDisplay').textContent = value;
+        }
+
+        function getScoreClass(score) {
+            if (score >= 85) return 'score-high';
+            if (score >= 70) return 'score-medium';  
+            if (score >= 55) return 'score-low';
+            return 'score-very-low';
+        }
+
+        function getGrade(score) {
+            if (score >= 85) return 'S';
+            if (score >= 70) return 'A';
+            if (score >= 55) return 'B';
+            return 'C';
+        }
+
+        async function loadPapers() {
+            const debugDiv = document.getElementById('debugInfo');
+            const container = document.getElementById('papersContainer');
+            
+            try {
+                debugDiv.innerHTML = '🔄 正在加载数据...';
+                
+                // 1. 获取所有论文用于统计
+                const allResponse = await fetch('http://localhost:5002/api/papers?min_score=0');
+                const allData = await allResponse.json();
+                
+                debugDiv.innerHTML += `<br>✅ 加载了 ${allData.count} 篇论文用于统计`;
+                
+                // 2. 更新分数统计
+                const papers = allData.papers;
+                const sGrade = papers.filter(p => p.score >= 85).length;
+                const aGrade = papers.filter(p => p.score >= 70 && p.score < 85).length;
+                const bGrade = papers.filter(p => p.score >= 55 && p.score < 70).length;
+                const cGrade = papers.filter(p => p.score < 55).length;
+                const currentCount = papers.filter(p => p.score >= currentThreshold).length;
+                
+                document.getElementById('sCount').textContent = sGrade;
+                document.getElementById('aCount').textContent = aGrade;
+                document.getElementById('bCount').textContent = bGrade;
+                document.getElementById('cCount').textContent = cGrade;
+                document.getElementById('currentCount').textContent = currentCount;
+                
+                debugDiv.innerHTML += `<br>📊 分数分布: S=${sGrade}, A=${aGrade}, B=${bGrade}, C=${cGrade}`;
+                debugDiv.innerHTML += `<br>🎯 阈值${currentThreshold}分以上: ${currentCount}篇`;
+                
+                // 3. 获取筛选后的论文
+                const filteredResponse = await fetch(`http://localhost:5002/api/papers?min_score=${currentThreshold}`);
+                const filteredData = await filteredResponse.json();
+                
+                debugDiv.innerHTML += `<br>🔍 筛选结果: ${filteredData.count}篇论文`;
+                
+                // 4. 显示论文
+                container.innerHTML = '';
+                if (filteredData.papers && filteredData.papers.length > 0) {
+                    filteredData.papers.slice(0, 10).forEach((paper, index) => {
+                        const scoreClass = getScoreClass(paper.score);
+                        const grade = getGrade(paper.score);
+                        
+                        const card = document.createElement('div');
+                        card.className = 'paper-card';
+                        card.innerHTML = `
+                            <h4>${paper.title}</h4>
+                            <div class="${scoreClass}">🎯 ${grade}级 (${paper.score}分)</div>
+                            <div>📅 ${paper.published}</div>
+                            <div>🏢 ${paper.authors && paper.authors[0] ? paper.authors[0] : 'Unknown'}</div>
+                            ${paper.github_url ? `<div style="color: #28a745;">💻 <a href="${paper.github_url}" target="_blank">GitHub</a></div>` : ''}
+                        `;
+                        container.appendChild(card);
+                    });
+                    
+                    if (filteredData.papers.length > 10) {
+                        const moreDiv = document.createElement('div');
+                        moreDiv.style.textAlign = 'center';
+                        moreDiv.style.padding = '20px';
+                        moreDiv.innerHTML = `<em>还有 ${filteredData.papers.length - 10} 篇论文...</em>`;
+                        container.appendChild(moreDiv);
+                    }
+                } else {
+                    container.innerHTML = `
+                        <div style="text-align: center; padding: 40px; color: #666;">
+                            <h3>❌ 没有找到符合条件的论文</h3>
+                            <p>当前阈值: ${currentThreshold}分</p>
+                            <p>请降低分数阈值后重试</p>
+                        </div>
+                    `;
+                }
+                
+            } catch (error) {
+                debugDiv.innerHTML = `❌ 错误: ${error.message}`;
+                console.error('加载失败:', error);
+            }
+        }
+
+        // 页面加载时执行
+        document.addEventListener('DOMContentLoaded', loadPapers);
+        
+        // 阈值变化时自动刷新
+        document.getElementById('threshold').addEventListener('input', function() {
+            updateThreshold(this.value);
+            loadPapers();
+        });
+    </script>
+</body>
+</html>
