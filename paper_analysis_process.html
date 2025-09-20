@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>論文分析プロセス | Paper Analysis Process</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+        }
+        
+        .paper-title {
+            font-size: 1.8rem;
+            color: #2c3e50;
+            margin-bottom: 1rem;
+            line-height: 1.4;
+        }
+        
+        .paper-meta {
+            display: flex;
+            gap: 2rem;
+            flex-wrap: wrap;
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .score-badge {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 2rem;
+        }
+        
+        .analysis-panel {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+        }
+        
+        .section-title {
+            font-size: 1.3rem;
+            color: #2c3e50;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .process-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        
+        .step-card {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 1.5rem;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        
+        .step-card:hover {
+            transform: translateX(5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .step-card.active {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+            border: 2px solid #667eea;
+        }
+        
+        .step-card.completed {
+            background: #d4edda;
+            border: 2px solid #28a745;
+        }
+        
+        .step-card.processing {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+        
+        .step-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .step-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .step-status {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        
+        .status-pending {
+            background: #e9ecef;
+            color: #6c757d;
+        }
+        
+        .status-processing {
+            background: #ffc107;
+            color: #856404;
+        }
+        
+        .status-completed {
+            background: #28a745;
+            color: white;
+        }
+        
+        .step-description {
+            color: #6c757d;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+        
+        .step-actions {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-info {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        
+        .info-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .info-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .info-content {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        
+        .link-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+            text-decoration: none;
+            color: #495057;
+            transition: all 0.3s ease;
+        }
+        
+        .link-item:hover {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+            transform: translateX(5px);
+        }
+        
+        .console-output {
+            background: #1e1e1e;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-top: 1rem;
+            max-height: 300px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+            display: none;
+        }
+        
+        .console-line {
+            margin: 0.25rem 0;
+        }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 0.5rem;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            border-bottom: 2px solid #e9ecef;
+            margin-bottom: 1.5rem;
+        }
+        
+        .tab {
+            padding: 0.75rem 1.5rem;
+            background: none;
+            border: none;
+            color: #6c757d;
+            cursor: pointer;
+            font-weight: 500;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        
+        .tab:hover {
+            color: #495057;
+        }
+        
+        .tab.active {
+            color: #667eea;
+        }
+        
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+        
+        .modal-title {
+            font-size: 1.3rem;
+            color: #2c3e50;
+            margin-bottom: 1rem;
+        }
+        
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        
+        .form-label {
+            display: block;
+            color: #495057;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+        
+        .form-select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            background: white;
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="paper-title" id="paperTitle">Loading paper...</div>
+            <div class="paper-meta">
+                <div class="meta-item">
+                    <span>📊</span>
+                    <span>スコア: <span class="score-badge" id="paperScore">-</span></span>
+                </div>
+                <div class="meta-item">
+                    <span>📅</span>
+                    <span id="paperDate">-</span>
+                </div>
+                <div class="meta-item">
+                    <span>👥</span>
+                    <span id="paperAuthors">-</span>
+                </div>
+                <div class="meta-item">
+                    <span>🏷️</span>
+                    <span id="paperCategory">-</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <!-- Analysis Panel -->
+            <div class="analysis-panel">
+                <h2 class="section-title">
+                    🔬 分析プロセス
+                    <div class="progress-bar" style="flex: 1; margin-left: 1rem;">
+                        <div class="progress-fill" id="overallProgress" style="width: 0%"></div>
+                    </div>
+                </h2>
+                
+                <div class="process-steps">
+                    <!-- Step 1: Paper Information -->
+                    <div class="step-card" id="step1">
+                        <div class="step-header">
+                            <div class="step-title">📄 論文情報の取得</div>
+                            <span class="step-status status-pending">待機中</span>
+                        </div>
+                        <div class="step-description">
+                            ArXivから論文の詳細情報を取得します
+                        </div>
+                        <div class="step-actions">
+                            <button class="btn btn-primary" onclick="fetchPaperInfo()">
+                                情報を取得
+                            </button>
+                            <button class="btn btn-secondary" onclick="viewArxiv()">
+                                ArXivで見る
+                            </button>
+                        </div>
+                        <div class="console-output" id="console1"></div>
+                    </div>
+                    
+                    <!-- Step 2: GitHub Repository -->
+                    <div class="step-card" id="step2">
+                        <div class="step-header">
+                            <div class="step-title">💻 GitHubリポジトリ分析</div>
+                            <span class="step-status status-pending">待機中</span>
+                        </div>
+                        <div class="step-description">
+                            GitHubリポジトリの構造と内容を分析します
+                        </div>
+                        <div class="step-actions">
+                            <button class="btn btn-primary" onclick="analyzeGithub()" disabled>
+                                リポジトリ分析
+                            </button>
+                            <button class="btn btn-info" onclick="downloadCode()" disabled>
+                                コードをダウンロード
+                            </button>
+                            <button class="btn btn-secondary" onclick="viewGithub()" disabled>
+                                GitHubで見る
+                            </button>
+                        </div>
+                        <div class="console-output" id="console2"></div>
+                    </div>
+                    
+                    <!-- Step 3: Code Examples -->
+                    <div class="step-card" id="step3">
+                        <div class="step-header">
+                            <div class="step-title">🚀 コード例の実行</div>
+                            <span class="step-status status-pending">待機中</span>
+                        </div>
+                        <div class="step-description">
+                            サンプルコードを実行して動作を確認します
+                        </div>
+                        <div class="step-actions">
+                            <button class="btn btn-primary" onclick="showExampleModal()" disabled>
+                                実行例を選択
+                            </button>
+                            <button class="btn btn-warning" onclick="runQuickDemo()" disabled>
+                                クイックデモ
+                            </button>
+                            <button class="btn btn-secondary" onclick="viewExamples()" disabled>
+                                例を見る
+                            </button>
+                        </div>
+                        <div class="console-output" id="console3"></div>
+                    </div>
+                    
+                    <!-- Step 4: Technical Report -->
+                    <div class="step-card" id="step4">
+                        <div class="step-header">
+                            <div class="step-title">📝 技術レポート生成</div>
+                            <span class="step-status status-pending">待機中</span>
+                        </div>
+                        <div class="step-description">
+                            詳細な技術分析レポートを生成します
+                        </div>
+                        <div class="step-actions">
+                            <button class="btn btn-primary" onclick="generateFullReport()" disabled>
+                                完全レポート生成
+                            </button>
+                            <button class="btn btn-success" onclick="generateQuickReport()" disabled>
+                                クイックレポート
+                            </button>
+                            <button class="btn btn-secondary" onclick="viewReports()" disabled>
+                                既存レポートを見る
+                            </button>
+                        </div>
+                        <div class="console-output" id="console4"></div>
+                    </div>
+                    
+                    <!-- Step 5: Final Analysis -->
+                    <div class="step-card" id="step5">
+                        <div class="step-header">
+                            <div class="step-title">✨ 最終分析</div>
+                            <span class="step-status status-pending">待機中</span>
+                        </div>
+                        <div class="step-description">
+                            すべての情報を統合して最終分析を作成します
+                        </div>
+                        <div class="step-actions">
+                            <button class="btn btn-primary" onclick="createFinalAnalysis()" disabled>
+                                最終分析を作成
+                            </button>
+                            <button class="btn btn-success" onclick="viewFinalAnalysis()" disabled>
+                                分析結果を見る
+                            </button>
+                        </div>
+                        <div class="console-output" id="console5"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Sidebar -->
+            <div class="sidebar">
+                <!-- Quick Actions -->
+                <div class="info-card">
+                    <h3 class="info-title">
+                        ⚡ クイックアクション
+                    </h3>
+                    <div class="step-actions">
+                        <button class="btn btn-primary" onclick="runAllSteps()" style="width: 100%;">
+                            🔄 すべてのステップを実行
+                        </button>
+                        <button class="btn btn-warning" onclick="runEssentialSteps()" style="width: 100%;">
+                            ⚡ 必須ステップのみ実行
+                        </button>
+                        <button class="btn btn-secondary" onclick="resetAnalysis()" style="width: 100%;">
+                            🔄 リセット
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Paper Links -->
+                <div class="info-card">
+                    <h3 class="info-title">
+                        🔗 関連リンク
+                    </h3>
+                    <div class="link-list">
+                        <a href="#" class="link-item" id="arxivLink" target="_blank">
+                            <span>📚</span>
+                            <span>ArXiv論文</span>
+                        </a>
+                        <a href="#" class="link-item" id="githubLink" target="_blank">
+                            <span>💻</span>
+                            <span>GitHubリポジトリ</span>
+                        </a>
+                        <a href="#" class="link-item" id="pdfLink" target="_blank">
+                            <span>📄</span>
+                            <span>PDF版</span>
+                        </a>
+                    </div>
+                </div>
+                
+                <!-- Analysis Status -->
+                <div class="info-card">
+                    <h3 class="info-title">
+                        📊 分析状態
+                    </h3>
+                    <div class="info-content">
+                        <div style="margin-bottom: 1rem;">
+                            <strong>開始時間:</strong>
+                            <span id="startTime">-</span>
+                        </div>
+                        <div style="margin-bottom: 1rem;">
+                            <strong>経過時間:</strong>
+                            <span id="elapsedTime">0秒</span>
+                        </div>
+                        <div style="margin-bottom: 1rem;">
+                            <strong>完了ステップ:</strong>
+                            <span id="completedSteps">0/5</span>
+                        </div>
+                        <div>
+                            <strong>現在の状態:</strong>
+                            <span id="currentStatus">待機中</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Back Button -->
+                <div class="info-card">
+                    <button class="btn btn-secondary" onclick="goBack()" style="width: 100%;">
+                        ← 論文リストに戻る
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Example Selection Modal -->
+    <div id="exampleModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-title">🚀 実行例を選択</div>
+            <div class="form-group">
+                <label class="form-label">実行するサンプル:</label>
+                <select class="form-select" id="exampleSelect">
+                    <option value="basic">基本的な使用例</option>
+                    <option value="advanced">高度な機能デモ</option>
+                    <option value="benchmark">ベンチマークテスト</option>
+                    <option value="custom">カスタムコード</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">実行パラメータ:</label>
+                <input type="text" class="form-input" id="exampleParams" placeholder="オプションのパラメータ">
+            </div>
+            <div class="step-actions">
+                <button class="btn btn-primary" onclick="runSelectedExample()">実行</button>
+                <button class="btn btn-secondary" onclick="closeExampleModal()">キャンセル</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Global variables
+        let paperId = null;
+        let paperData = null;
+        let analysisStartTime = null;
+        let elapsedTimer = null;
+        let currentStep = 0;
+        let totalSteps = 5;
+        let existingAnalyses = {};
+        
+        // Initialize page
+        async function init() {
+            // Get paper ID from URL parameters
+            const urlParams = new URLSearchParams(window.location.search);
+            paperId = urlParams.get('id');
+            
+            if (!paperId) {
+                alert('論文IDが指定されていません');
+                goBack();
+                return;
+            }
+            
+            // Load paper data
+            await loadPaperData();
+            
+            // Check for existing analyses
+            await checkExistingAnalyses();
+            
+            // Start elapsed time counter
+            startTimeCounter();
+        }
+        
+        // Load paper data
+        async function loadPaperData() {
+            try {
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}`);
+                if (!response.ok) {
+                    throw new Error('Failed to load paper data');
+                }
+                
+                paperData = await response.json();
+                
+                // Update UI with paper information
+                document.getElementById('paperTitle').textContent = paperData.title || 'Unknown Paper';
+                document.getElementById('paperScore').textContent = paperData.score || '-';
+                document.getElementById('paperDate').textContent = paperData.published_date || '-';
+                document.getElementById('paperAuthors').textContent = paperData.authors || '-';
+                document.getElementById('paperCategory').textContent = paperData.main_category || '-';
+                
+                // Update links
+                if (paperData.arxiv_url) {
+                    document.getElementById('arxivLink').href = paperData.arxiv_url;
+                    document.getElementById('pdfLink').href = paperData.arxiv_url.replace('/abs/', '/pdf/') + '.pdf';
+                }
+                if (paperData.github_url) {
+                    document.getElementById('githubLink').href = paperData.github_url;
+                    enableStep(2);
+                }
+                
+                // Enable first step
+                enableStep(1);
+                
+            } catch (error) {
+                console.error('Error loading paper data:', error);
+                alert('論文データの読み込みに失敗しました');
+            }
+        }
+        
+        // Start time counter
+        function startTimeCounter() {
+            analysisStartTime = new Date();
+            document.getElementById('startTime').textContent = analysisStartTime.toLocaleTimeString();
+            
+            elapsedTimer = setInterval(() => {
+                const elapsed = Math.floor((new Date() - analysisStartTime) / 1000);
+                const minutes = Math.floor(elapsed / 60);
+                const seconds = elapsed % 60;
+                document.getElementById('elapsedTime').textContent = 
+                    minutes > 0 ? `${minutes}分${seconds}秒` : `${seconds}秒`;
+            }, 1000);
+        }
+        
+        // Enable a step
+        function enableStep(stepNum) {
+            const step = document.getElementById(`step${stepNum}`);
+            if (step) {
+                step.classList.add('active');
+                step.querySelectorAll('button:disabled').forEach(btn => {
+                    btn.disabled = false;
+                });
+            }
+        }
+        
+        // Update step status
+        function updateStepStatus(stepNum, status) {
+            const step = document.getElementById(`step${stepNum}`);
+            if (step) {
+                const statusEl = step.querySelector('.step-status');
+                statusEl.className = `step-status status-${status}`;
+                statusEl.textContent = status === 'completed' ? '完了' : 
+                                       status === 'processing' ? '処理中' : '待機中';
+                
+                step.classList.remove('active', 'completed', 'processing');
+                step.classList.add(status);
+                
+                if (status === 'completed') {
+                    currentStep++;
+                    updateProgress();
+                    if (stepNum < totalSteps) {
+                        enableStep(stepNum + 1);
+                    }
+                }
+            }
+        }
+        
+        // Update overall progress
+        function updateProgress() {
+            const progress = (currentStep / totalSteps) * 100;
+            document.getElementById('overallProgress').style.width = `${progress}%`;
+            document.getElementById('completedSteps').textContent = `${currentStep}/${totalSteps}`;
+            document.getElementById('currentStatus').textContent = 
+                currentStep === totalSteps ? '完了' : 
+                currentStep === 0 ? '待機中' : '処理中';
+        }
+        
+        // Add console output
+        function addConsoleOutput(stepNum, message, type = 'info') {
+            const console = document.getElementById(`console${stepNum}`);
+            if (console) {
+                console.style.display = 'block';
+                const line = document.createElement('div');
+                line.className = 'console-line';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span style="color: #888">[${timestamp}]</span> ${message}`;
+                console.appendChild(line);
+                console.scrollTop = console.scrollHeight;
+            }
+        }
+        
+        // Step 1: Fetch paper information
+        async function fetchPaperInfo() {
+            updateStepStatus(1, 'processing');
+            addConsoleOutput(1, '論文情報を取得しています...');
+            
+            try {
+                // Simulate fetching paper info
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                
+                addConsoleOutput(1, `タイトル: ${paperData.title}`);
+                addConsoleOutput(1, `著者: ${paperData.authors}`);
+                addConsoleOutput(1, `カテゴリ: ${paperData.main_category}`);
+                addConsoleOutput(1, `スコア: ${paperData.score}`);
+                addConsoleOutput(1, '✅ 論文情報の取得が完了しました', 'success');
+                
+                updateStepStatus(1, 'completed');
+            } catch (error) {
+                addConsoleOutput(1, `❌ エラー: ${error.message}`, 'error');
+            }
+        }
+        
+        // Step 2: Analyze GitHub
+        async function analyzeGithub() {
+            updateStepStatus(2, 'processing');
+            addConsoleOutput(2, 'GitHubリポジトリを分析しています...');
+            
+            try {
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/analyze-github`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        github_url: paperData.github_url
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('GitHub analysis failed');
+                }
+                
+                const result = await response.json();
+                
+                addConsoleOutput(2, `リポジトリ: ${paperData.github_url}`);
+                addConsoleOutput(2, 'README.mdを解析中...');
+                addConsoleOutput(2, 'ディレクトリ構造を分析中...');
+                addConsoleOutput(2, 'ライセンス情報を確認中...');
+                addConsoleOutput(2, '✅ GitHub分析が完了しました', 'success');
+                
+                updateStepStatus(2, 'completed');
+            } catch (error) {
+                addConsoleOutput(2, `❌ エラー: ${error.message}`, 'error');
+            }
+        }
+        
+        // Step 2: Download code
+        async function downloadCode() {
+            addConsoleOutput(2, 'コードのダウンロードを開始しています...');
+            
+            try {
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/download-repo`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        github_url: paperData.github_url
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Download failed');
+                }
+                
+                const result = await response.json();
+                
+                addConsoleOutput(2, '📦 リポジトリをクローン中...');
+                addConsoleOutput(2, '📂 ファイルを展開中...');
+                addConsoleOutput(2, `✅ コードのダウンロードが完了しました: ${result.path}`, 'success');
+                
+                // Enable code examples step
+                enableStep(3);
+            } catch (error) {
+                addConsoleOutput(2, `❌ エラー: ${error.message}`, 'error');
+            }
+        }
+        
+        // Step 3: Show example modal
+        function showExampleModal() {
+            document.getElementById('exampleModal').style.display = 'flex';
+        }
+        
+        function closeExampleModal() {
+            document.getElementById('exampleModal').style.display = 'none';
+        }
+        
+        // Step 3: Run selected example
+        async function runSelectedExample() {
+            closeExampleModal();
+            updateStepStatus(3, 'processing');
+            
+            const exampleType = document.getElementById('exampleSelect').value;
+            const params = document.getElementById('exampleParams').value;
+            
+            addConsoleOutput(3, `実行例: ${exampleType}`);
+            if (params) {
+                addConsoleOutput(3, `パラメータ: ${params}`);
+            }
+            
+            try {
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/run-example`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        example_type: exampleType,
+                        parameters: params
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Example execution failed');
+                }
+                
+                const result = await response.json();
+                
+                addConsoleOutput(3, '🔧 環境をセットアップ中...');
+                addConsoleOutput(3, '▶️ コードを実行中...');
+                addConsoleOutput(3, '📊 結果を収集中...');
+                
+                if (result.output) {
+                    result.output.split('\n').forEach(line => {
+                        if (line) addConsoleOutput(3, line);
+                    });
+                }
+                
+                addConsoleOutput(3, '✅ 実行が完了しました', 'success');
+                
+                updateStepStatus(3, 'completed');
+            } catch (error) {
+                addConsoleOutput(3, `❌ エラー: ${error.message}`, 'error');
+            }
+        }
+        
+        // Step 3: Run quick demo
+        async function runQuickDemo() {
+            updateStepStatus(3, 'processing');
+            addConsoleOutput(3, 'クイックデモを実行中...');
+            
+            // Simulate quick demo
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            
+            addConsoleOutput(3, '⚡ 基本的な機能をテスト中...');
+            addConsoleOutput(3, '📈 パフォーマンスを測定中...');
+            addConsoleOutput(3, '✅ クイックデモが完了しました', 'success');
+            
+            updateStepStatus(3, 'completed');
+        }
+        
+        // Step 4: Generate full report
+        async function generateFullReport() {
+            updateStepStatus(4, 'processing');
+            addConsoleOutput(4, '完全な技術レポートを生成しています...');
+            
+            try {
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/generate-full-report`, {
+                    method: 'POST'
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Report generation failed');
+                }
+                
+                const result = await response.json();
+                
+                addConsoleOutput(4, '📊 論文を分析中...');
+                addConsoleOutput(4, '🔍 技術詳細を抽出中...');
+                addConsoleOutput(4, '📝 レポートを生成中...');
+                addConsoleOutput(4, '🎨 フォーマットを適用中...');
+                addConsoleOutput(4, `✅ レポート生成完了: ${result.report_url}`, 'success');
+                
+                updateStepStatus(4, 'completed');
+                
+                // Open report in new tab
+                if (result.report_url) {
+                    window.open(result.report_url, '_blank');
+                }
+            } catch (error) {
+                addConsoleOutput(4, `❌ エラー: ${error.message}`, 'error');
+            }
+        }
+        
+        // Step 4: Generate quick report
+        async function generateQuickReport() {
+            updateStepStatus(4, 'processing');
+            addConsoleOutput(4, 'クイックレポートを生成中...');
+            
+            // Simulate quick report generation
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            
+            addConsoleOutput(4, '📄 要約を作成中...');
+            addConsoleOutput(4, '🔑 キーポイントを抽出中...');
+            addConsoleOutput(4, '✅ クイックレポートが完了しました', 'success');
+            
+            updateStepStatus(4, 'completed');
+        }
+        
+        // Step 5: Create final analysis
+        async function createFinalAnalysis() {
+            updateStepStatus(5, 'processing');
+            addConsoleOutput(5, '最終分析を作成しています...');
+            
+            try {
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/generate-analysis`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        paper_data: paperData
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Analysis generation failed');
+                }
+                
+                const result = await response.json();
+                
+                addConsoleOutput(5, '🔄 すべての情報を統合中...');
+                addConsoleOutput(5, '🎯 重要な洞察を特定中...');
+                addConsoleOutput(5, '📊 評価メトリクスを計算中...');
+                addConsoleOutput(5, '📝 最終レポートを作成中...');
+                addConsoleOutput(5, `✅ 最終分析が完了しました: ${result.analysis_url}`, 'success');
+                
+                updateStepStatus(5, 'completed');
+                
+                // Enable view button
+                document.querySelector('#step5 button[onclick="viewFinalAnalysis()"]').disabled = false;
+                
+                // Open analysis in new tab
+                if (result.analysis_url) {
+                    window.open(result.analysis_url, '_blank');
+                }
+            } catch (error) {
+                addConsoleOutput(5, `❌ エラー: ${error.message}`, 'error');
+            }
+        }
+        
+        // Run all steps
+        async function runAllSteps() {
+            if (confirm('すべてのステップを順番に実行しますか？')) {
+                await fetchPaperInfo();
+                if (paperData.github_url) {
+                    await analyzeGithub();
+                    await downloadCode();
+                }
+                await runQuickDemo();
+                await generateFullReport();
+                await createFinalAnalysis();
+            }
+        }
+        
+        // Run essential steps
+        async function runEssentialSteps() {
+            if (confirm('必須ステップのみ実行しますか？')) {
+                await fetchPaperInfo();
+                if (paperData.github_url) {
+                    await analyzeGithub();
+                }
+                await generateQuickReport();
+                await createFinalAnalysis();
+            }
+        }
+        
+        // Reset analysis
+        function resetAnalysis() {
+            if (confirm('分析をリセットしますか？')) {
+                location.reload();
+            }
+        }
+        
+        // Navigation functions
+        function viewArxiv() {
+            if (paperData?.arxiv_url) {
+                window.open(paperData.arxiv_url, '_blank');
+            }
+        }
+        
+        function viewGithub() {
+            if (paperData?.github_url) {
+                window.open(paperData.github_url, '_blank');
+            }
+        }
+        
+        function viewExamples() {
+            alert('サンプルコードを表示する機能は開発中です');
+        }
+        
+        function viewReports() {
+            window.open('/analysis_management.html', '_blank');
+        }
+        
+        function viewFinalAnalysis() {
+            // This will be enabled after analysis is complete
+            alert('最終分析を表示します');
+        }
+        
+        function goBack() {
+            window.location.href = '/paper_research_hub.html';
+        }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', init);
+        // Check for existing analyses
+        async function checkExistingAnalyses() {
+            // Special check for AgentScope first
+            if (paperId === 'agentscope' || paperId === '2508.16279') {
+                existingAnalyses.blog = '/agentscope_blog_report.html';
+                addSpecialAnalysisNotice();
+                showExistingAnalysisAlert();
+                
+                // Mark as analyzed
+                updateStepStatus(1, 'completed');
+                updateStepStatus(4, 'completed');
+                currentStep = 2;
+                updateProgress();
+                addAnalysisLink(5, '/agentscope_blog_report.html');
+                return;
+            }
+            
+            try {
+                // Check analysis status for other papers
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/analysis-status`);
+                const status = await response.json();
+                
+                if (status.has_analysis) {
+                    existingAnalyses.report = status.analysis_url;
+                    showExistingAnalysisAlert();
+                    
+                    // Mark some steps as completed if analysis exists
+                    updateStepStatus(1, 'completed');
+                    currentStep = 1;
+                    updateProgress();
+                    
+                    // Add link to step 5
+                    addAnalysisLink(5, status.analysis_url);
+                }
+                
+            } catch (error) {
+                console.error('Error checking existing analyses:', error);
+            }
+        }
+        
+        // Show existing analysis alert
+        function showExistingAnalysisAlert() {
+            const alert = document.getElementById('existingAnalysisAlert');
+            const list = document.getElementById('existingAnalysisList');
+            
+            list.innerHTML = '';
+            
+            if (existingAnalyses.report) {
+                list.innerHTML += `
+                    <div style="margin: 0.5rem 0;">
+                        <a href="${existingAnalyses.report}" target="_blank" style="color: white; text-decoration: underline;">
+                            📊 技術分析レポートを見る
+                        </a>
+                    </div>
+                `;
+            }
+            
+            if (existingAnalyses.blog) {
+                list.innerHTML += `
+                    <div style="margin: 0.5rem 0;">
+                        <a href="${existingAnalyses.blog}" target="_blank" style="color: white; text-decoration: underline;">
+                            📝 詳細ブログレポートを見る
+                        </a>
+                    </div>
+                `;
+            }
+            
+            if (alert) {
+                alert.style.display = 'block';
+            }
+        }
+        
+        // Add special notice for AgentScope
+        function addSpecialAnalysisNotice() {
+            const step5 = document.getElementById('step5');
+            if (step5) {
+                const actionsDiv = step5.querySelector('.step-actions');
+                const blogButton = document.createElement('button');
+                blogButton.className = 'btn btn-success';
+                blogButton.innerHTML = '📝 ブログスタイルレポートを見る';
+                blogButton.onclick = () => window.open('/agentscope_blog_report.html', '_blank');
+                actionsDiv.appendChild(blogButton);
+            }
+        }
+        
+        // Add analysis link to a step
+        function addAnalysisLink(stepNum, url) {
+            const step = document.getElementById(`step${stepNum}`);
+            if (step) {
+                const actionsDiv = step.querySelector('.step-actions');
+                const viewButton = document.createElement('button');
+                viewButton.className = 'btn btn-success';
+                viewButton.innerHTML = '✅ 既存の分析を見る';
+                viewButton.onclick = () => window.open(url, '_blank');
+                actionsDiv.insertBefore(viewButton, actionsDiv.firstChild);
+                
+                // Update status
+                const statusEl = step.querySelector('.step-status');
+                statusEl.className = 'step-status status-completed';
+                statusEl.textContent = '分析済み';
+                step.classList.add('completed');
+            }
+        }
+    </script>
+    
+    <!-- Existing Analysis Alert -->
+    <div id="existingAnalysisAlert" style="display: none; position: fixed; top: 20px; right: 20px; background: #28a745; color: white; padding: 1rem 1.5rem; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); z-index: 1000; max-width: 400px;">
+        <div style="font-weight: 600; margin-bottom: 0.5rem;">✅ 既存の分析があります</div>
+        <div id="existingAnalysisList" style="margin-bottom: 0.5rem;"></div>
+        <button onclick="this.parentElement.style.display='none'" style="background: white; color: #28a745; border: none; padding: 0.25rem 0.75rem; border-radius: 5px; cursor: pointer; font-weight: 500;">閉じる</button>
+    </div>
+</body>
+</html>

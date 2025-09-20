@@ -919,6 +919,9 @@
                 <span>🔍</span>
                 <input type="text" class="search-input" placeholder="論文を検索..." id="searchInput">
             </div>
+            <a href="/analysis_management.html" class="nav-link" style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 0.5rem 1.5rem; border-radius: 8px; text-decoration: none; font-weight: 500; margin-left: 1rem; white-space: nowrap;">
+                📊 分析管理センター
+            </a>
         </div>
     </nav>
 
@@ -1425,7 +1428,8 @@
             // 这里可以保留一些基本的示例数据
         }
 
-        // 論文數據
+        // 論文數據 - 動的にAPIから読み込まれた論文も保存
+        const paperDataStore = {};  // すべての論文を保存するストア
         const paperData = {
             agentscope: {
                 title: 'AgentScope 1.0: 開発者中心のエージェントアプリケーション構築フレームワーク',
@@ -2005,6 +2009,8 @@ async with MsgHub(
                 if (data.papers && data.papers.length > 0) {
                     console.log('Creating paper cards for', data.papers.length, 'papers');
                     data.papers.forEach((paper, index) => {
+                        // 將論文儲存到全域存儲中
+                        paperDataStore[paper.id] = paper;
                         console.log(`Creating card ${index + 1}:`, paper.title, 'Score:', paper.score);
                         const paperCard = createPaperCard(paper);
                         papersContainer.appendChild(paperCard);
@@ -2192,36 +2198,18 @@ async with MsgHub(
         }
 
         async function showDetail(paperId) {
-            const paper = paperData[paperId];
-            if (!paper) return;
-            
-            // AgentScopeの場合は専用のブログレポートページに移動
-            if (paperId === 'agentscope' || paperId === '2508.16279') {
-                window.open('/agentscope_blog_report.html', '_blank');
+            // まずpaperDataStoreから検索、なければpaperDataから検索
+            const paper = paperDataStore[paperId] || paperData[paperId];
+            if (!paper) {
+                console.error(`Paper not found: ${paperId}`);
+                alert('論文データが見つかりません。ページを更新してください。');
                 return;
             }
             
-            // GitHubがある論文の場合、分析ページの生成を試行
-            if (paper.github_url && paper.has_github) {
-                try {
-                    // 既存の分析ページがあるかチェック
-                    const checkResponse = await fetch(`/api/papers/${paperId}/analysis-status`);
-                    const statusData = await checkResponse.json();
-                    
-                    if (statusData.has_analysis) {
-                        // 既存の分析ページに移動
-                        window.open(statusData.analysis_url, '_blank');
-                        return;
-                    } else {
-                        // 分析ページを生成
-                        await generateAnalysisPage(paperId, paper);
-                        return;
-                    }
-                } catch (error) {
-                    console.error('Analysis check failed:', error);
-                    // エラーの場合は通常の詳細表示にフォールバック
-                }
-            }
+            // すべての論文は統一された分析プロセスページに移動
+            // AgentScopeも含めて同じフローを使用
+            window.location.href = `/paper_analysis_process.html?id=${paperId}`;
+            return;
             
             const detailView = document.getElementById('detail-view');
             
@@ -4641,47 +4629,7 @@ ${example.code}
             }
         }
 
-        // 分析ページ生成機能
-        async function generateAnalysisPage(paperId) {
-            try {
-                showAnalysisModal();
-                
-                const response = await fetch(`/api/papers/${paperId}/generate-analysis`, {
-                    method: 'POST'
-                });
-                
-                if (response.ok) {
-                    const result = await response.json();
-                    hideAnalysisModal();
-                    
-                    if (result.success) {
-                        window.open(result.analysis_url, '_blank');
-                    } else {
-                        alert('分析の生成に失敗しました: ' + result.error);
-                    }
-                } else {
-                    hideAnalysisModal();
-                    alert('分析の生成に失敗しました。サーバーエラーが発生しました。');
-                }
-            } catch (error) {
-                hideAnalysisModal();
-                alert('分析の生成中にエラーが発生しました: ' + error.message);
-            }
-        }
-        
-        function showAnalysisModal() {
-            const modal = document.getElementById('analysisModal');
-            if (modal) {
-                modal.style.display = 'flex';
-            }
-        }
-        
-        function hideAnalysisModal() {
-            const modal = document.getElementById('analysisModal');
-            if (modal) {
-                modal.style.display = 'none';
-            }
-        }
+        // Removed old generateAnalysisPage - now using unified process page
 
         // ページ読み込み時の初期化
         window.addEventListener('load', function() {
@@ -4689,21 +4637,6 @@ ${example.code}
         });
         
     </script>
-    
-    <!-- 分析生成モーダル -->
-    <div id="analysisModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10000; justify-content: center; align-items: center;">
-        <div style="background: white; border-radius: 20px; padding: 3rem; text-align: center; max-width: 400px; box-shadow: 0 20px 50px rgba(0,0,0,0.3);">
-            <div style="width: 60px; height: 60px; border: 4px solid #f3f3f3; border-top: 4px solid #667eea; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 1rem auto;"></div>
-            <h3 style="margin: 1rem 0; color: #333; font-weight: 600;">論文を分析中...</h3>
-            <p style="color: #666; margin: 0; font-size: 0.9rem;">GitHubリポジトリと論文内容を分析して<br>詳細なレポートを生成しています</p>
-        </div>
-    </div>
-    
-    <style>
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-    </style>
+    <!-- Removed old analysis modal - now using unified process page -->
 </body>
 </html>

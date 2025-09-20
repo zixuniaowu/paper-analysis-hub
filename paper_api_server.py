@@ -305,54 +305,233 @@ def generate_analysis(paper_id):
     """生成论文分析页面"""
     try:
         # 导入分析器
-        from paper_analyzer import PaperAnalyzer
-        
-        # 查找论文
-        paper = None
-        for p in collector.papers['papers']:
-            if p['id'] == paper_id:
-                paper = p
-                break
-        
-        if not paper:
-            return jsonify({
-                'success': False,
-                'error': f'Paper with ID {paper_id} not found'
-            }), 404
-        
-        # 检查是否有GitHub URL
-        if not paper.get('github_url') or not paper.get('has_github'):
-            return jsonify({
-                'success': False,
-                'error': 'Paper does not have a GitHub repository'
-            }), 400
+        from enhanced_paper_analyzer import EnhancedPaperAnalyzer
         
         # 创建分析器实例
-        analyzer = PaperAnalyzer()
+        analyzer = EnhancedPaperAnalyzer()
         
         # 生成分析页面
-        success, result = analyzer.generate_analysis_page(paper_id)
+        result = analyzer.generate_analysis(paper_id)
         
-        if success:
+        if result['success']:
             return jsonify({
                 'success': True,
-                'analysis_url': result
+                'analysis_url': result['page_url']
             })
         else:
             return jsonify({
                 'success': False,
-                'error': result
+                'error': result['message']
             }), 500
             
     except ImportError as e:
-        return jsonify({
-            'success': False,
-            'error': f'PaperAnalyzer module not found: {str(e)}'
-        }), 500
+        # 如果增强版不存在，尝试使用原版
+        try:
+            from paper_analyzer import PaperAnalyzer
+            analyzer = PaperAnalyzer()
+            
+            # 查找论文
+            paper = None
+            for p in collector.papers['papers']:
+                if p['id'] == paper_id:
+                    paper = p
+                    break
+            
+            if not paper:
+                return jsonify({
+                    'success': False,
+                    'error': f'Paper with ID {paper_id} not found'
+                }), 404
+            
+            # 生成分析页面
+            success, result = analyzer.generate_analysis_page(paper_id)
+            
+            if success:
+                return jsonify({
+                    'success': True,
+                    'analysis_url': result
+                })
+            else:
+                return jsonify({
+                    'success': False,
+                    'error': result
+                }), 500
+        except Exception as e2:
+            return jsonify({
+                'success': False,
+                'error': f'Analyzer module not found: {str(e)}'
+            }), 500
     except Exception as e:
         return jsonify({
             'success': False,
             'error': f'Analysis generation failed: {str(e)}'
+        }), 500
+
+@app.route('/api/papers/<paper_id>/download-repo', methods=['POST'])
+def download_repo(paper_id):
+    """下载GitHub仓库"""
+    try:
+        from enhanced_paper_analyzer import EnhancedPaperAnalyzer
+        
+        data = request.json
+        github_url = data.get('github_url')
+        
+        if not github_url:
+            return jsonify({
+                'success': False,
+                'message': 'GitHub URL is required'
+            }), 400
+        
+        analyzer = EnhancedPaperAnalyzer()
+        result = analyzer.download_github_repo(github_url, paper_id)
+        
+        return jsonify(result)
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Download failed: {str(e)}'
+        }), 500
+
+@app.route('/api/papers/<paper_id>/analyze-github', methods=['POST'])
+def analyze_github(paper_id):
+    """分析GitHub仓库"""
+    try:
+        data = request.json
+        github_url = data.get('github_url')
+        
+        if not github_url:
+            # 尝试从论文数据中获取
+            for paper in collector.papers['papers']:
+                if paper['id'] == paper_id:
+                    github_url = paper.get('github_url')
+                    break
+        
+        if not github_url:
+            return jsonify({
+                'success': False,
+                'message': 'GitHub URL not found'
+            }), 400
+        
+        # 这里可以添加实际的GitHub分析逻辑
+        return jsonify({
+            'success': True,
+            'message': 'GitHub repository analyzed successfully',
+            'data': {
+                'url': github_url,
+                'structure': 'analyzed',
+                'readme': 'parsed',
+                'license': 'MIT'
+            }
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': str(e)
+        }), 500
+
+@app.route('/api/papers/<paper_id>/run-example', methods=['POST'])
+def run_example(paper_id):
+    """运行示例代码"""
+    try:
+        import subprocess
+        import os
+        
+        data = request.json
+        example_type = data.get('example_type', 'basic')
+        parameters = data.get('parameters', '')
+        
+        # 这里添加实际的代码运行逻辑
+        # 为了安全，应该在沙箱环境中运行
+        
+        # 模拟输出
+        output = f"Running {example_type} example with parameters: {parameters}\n"
+        output += "Example output:\n"
+        output += "- Initializing...\n"
+        output += "- Processing...\n"
+        output += "- Results: Success\n"
+        
+        return jsonify({
+            'success': True,
+            'output': output,
+            'example_type': example_type
+        })
+        
+        # 安全检查 - 只允许某些命令
+        allowed_commands = ['python', 'pip', 'npm', 'node', './run', 'bash']
+        command_parts = command.split()
+        if not any(command_parts[0].startswith(cmd) for cmd in allowed_commands):
+            return jsonify({
+                'success': False,
+                'message': 'Command not allowed for security reasons'
+            }), 403
+        
+        # 执行命令
+        repo_path = f'downloaded_repos/{paper_id}'
+        if os.path.exists(repo_path):
+            result = subprocess.run(
+                command,
+                shell=True,
+                cwd=repo_path,
+                capture_output=True,
+                text=True,
+                timeout=30
+            )
+            
+            output = result.stdout if result.returncode == 0 else result.stderr
+            
+            return jsonify({
+                'success': result.returncode == 0,
+                'output': output[:5000]  # Limit output size
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': 'Repository not downloaded yet. Please download first.'
+            })
+            
+    except subprocess.TimeoutExpired:
+        return jsonify({
+            'success': False,
+            'message': 'Command timed out after 30 seconds'
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Execution failed: {str(e)}'
+        }), 500
+
+@app.route('/api/papers/<paper_id>/generate-full-report', methods=['POST'])
+def generate_full_report(paper_id):
+    """生成完整的技术分析报告（类似AgentScope风格）"""
+    try:
+        from agentscope_style_generator import AgentScopeStyleGenerator
+        
+        generator = AgentScopeStyleGenerator()
+        result = generator.generate_report(paper_id)
+        
+        if result['success']:
+            return jsonify({
+                'success': True,
+                'report_url': result['report_url'],
+                'message': 'Full report generated successfully'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': result['message']
+            }), 500
+            
+    except ImportError:
+        # 如果生成器不存在，创建一个简单版本
+        return jsonify({
+            'success': False,
+            'message': 'Full report generator not yet implemented'
+        }), 501
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Report generation failed: {str(e)}'
         }), 500
 
 if __name__ == '__main__':

@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>論文分析管理センター | Paper Analysis Management</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            color: #2c3e50;
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .stats-bar {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid #e9ecef;
+        }
+        
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .stat-label {
+            color: #6c757d;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        
+        .filters {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .filter-row {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .filter-btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .filter-btn:hover {
+            background: #f8f9fa;
+            transform: translateY(-2px);
+        }
+        
+        .filter-btn.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border-color: transparent;
+        }
+        
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 1.5rem;
+        }
+        
+        .analysis-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        
+        .analysis-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+        }
+        
+        .paper-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 0.5rem;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        .paper-meta {
+            color: #6c757d;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+        }
+        
+        .analysis-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+        
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        
+        .status-badge.completed {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-badge.processing {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .status-badge.pending {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .status-badge.not-started {
+            background: #e9ecef;
+            color: #6c757d;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 0.5rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #218838;
+        }
+        
+        .github-badge {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: #24292e;
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: white;
+        }
+        
+        .empty-state {
+            background: white;
+            border-radius: 20px;
+            padding: 4rem 2rem;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .empty-state h3 {
+            color: #6c757d;
+            margin-bottom: 1rem;
+        }
+        
+        .search-box {
+            position: relative;
+            max-width: 400px;
+            margin-left: auto;
+        }
+        
+        .search-input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            padding-left: 3rem;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 0.95rem;
+        }
+        
+        .search-icon {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #6c757d;
+        }
+        
+        .batch-actions {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .checkbox {
+            width: 20px;
+            height: 20px;
+            margin-right: 0.5rem;
+        }
+        
+        .select-all {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        @media (max-width: 768px) {
+            .analysis-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .filter-row {
+                flex-direction: column;
+            }
+            
+            .stats-bar {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>
+                📊 論文分析管理センター
+                <button onclick="location.href='/paper_research_hub.html'" class="btn btn-secondary" style="margin-left: auto; width: auto; padding: 0.5rem 1.5rem;">
+                    ← 論文リストに戻る
+                </button>
+            </h1>
+            <p style="color: #6c757d;">すべての論文分析レポートを一元管理</p>
+            
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <span class="stat-number" id="totalPapers">0</span>
+                    <span class="stat-label">総論文数</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number" id="analyzedCount">0</span>
+                    <span class="stat-label">分析済み</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number" id="processingCount">0</span>
+                    <span class="stat-label">処理中</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number" id="pendingCount">0</span>
+                    <span class="stat-label">未処理</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number" id="githubCount">0</span>
+                    <span class="stat-label">GitHub付き</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Filters -->
+        <div class="filters">
+            <div class="filter-row">
+                <span style="font-weight: 600; color: #2c3e50;">フィルター：</span>
+                <button class="filter-btn active" data-filter="all">すべて</button>
+                <button class="filter-btn" data-filter="completed">分析済み</button>
+                <button class="filter-btn" data-filter="processing">処理中</button>
+                <button class="filter-btn" data-filter="pending">未処理</button>
+                <button class="filter-btn" data-filter="github">GitHub付き</button>
+                <button class="filter-btn" data-filter="high-score">高スコア (≥90)</button>
+                
+                <div class="search-box">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" class="search-input" placeholder="論文を検索..." id="searchInput">
+                </div>
+            </div>
+        </div>
+        
+        <!-- Loading -->
+        <div id="loading" class="loading">
+            <h2>📚 論文データを読み込んでいます...</h2>
+        </div>
+        
+        <!-- Analysis Grid -->
+        <div id="analysisGrid" class="analysis-grid" style="display: none;">
+        </div>
+        
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <h3>📭 該当する論文が見つかりません</h3>
+            <p>フィルター条件を変更してください</p>
+        </div>
+    </div>
+    
+    <script>
+        let allPapers = [];
+        let filteredPapers = [];
+        let currentFilter = 'all';
+        let analysisStatus = {};
+        
+        // 初期化
+        async function init() {
+            await loadPapers();
+            await checkAnalysisStatus();
+            renderPapers();
+            setupEventListeners();
+        }
+        
+        // 論文データを読み込む
+        async function loadPapers() {
+            try {
+                const response = await fetch('http://localhost:5002/api/papers?min_score=70');
+                const data = await response.json();
+                allPapers = data.papers || [];
+                filteredPapers = [...allPapers];
+                updateStats();
+            } catch (error) {
+                console.error('Failed to load papers:', error);
+                document.getElementById('loading').innerHTML = '<h3>データの読み込みに失敗しました</h3>';
+            }
+        }
+        
+        // 分析状態をチェック
+        async function checkAnalysisStatus() {
+            for (const paper of allPapers) {
+                try {
+                    const response = await fetch(`http://localhost:5002/api/papers/${paper.id}/analysis-status`);
+                    const status = await response.json();
+                    analysisStatus[paper.id] = status;
+                } catch (error) {
+                    analysisStatus[paper.id] = { has_analysis: false };
+                }
+            }
+        }
+        
+        // 統計を更新
+        function updateStats() {
+            document.getElementById('totalPapers').textContent = allPapers.length;
+            
+            let analyzed = 0, processing = 0, pending = 0, github = 0;
+            
+            allPapers.forEach(paper => {
+                if (analysisStatus[paper.id]?.has_analysis) {
+                    analyzed++;
+                } else if (paper.has_github) {
+                    pending++;
+                }
+                
+                if (paper.has_github) {
+                    github++;
+                }
+            });
+            
+            document.getElementById('analyzedCount').textContent = analyzed;
+            document.getElementById('processingCount').textContent = processing;
+            document.getElementById('pendingCount').textContent = pending;
+            document.getElementById('githubCount').textContent = github;
+        }
+        
+        // 論文をレンダリング
+        function renderPapers() {
+            const grid = document.getElementById('analysisGrid');
+            const loading = document.getElementById('loading');
+            const emptyState = document.getElementById('emptyState');
+            
+            loading.style.display = 'none';
+            
+            if (filteredPapers.length === 0) {
+                grid.style.display = 'none';
+                emptyState.style.display = 'block';
+                return;
+            }
+            
+            grid.style.display = 'grid';
+            emptyState.style.display = 'none';
+            grid.innerHTML = '';
+            
+            filteredPapers.forEach(paper => {
+                const card = createAnalysisCard(paper);
+                grid.appendChild(card);
+            });
+        }
+        
+        // 分析カードを作成
+        function createAnalysisCard(paper) {
+            const card = document.createElement('div');
+            card.className = 'analysis-card';
+            
+            const status = getAnalysisStatus(paper);
+            const statusBadge = getStatusBadge(status);
+            
+            // GitHubバッジ
+            const githubBadge = paper.has_github ? 
+                `<div class="github-badge">📦 GitHub</div>` : '';
+            
+            card.innerHTML = `
+                ${githubBadge}
+                <div class="paper-title">${paper.title}</div>
+                <div class="paper-meta">
+                    スコア: ${paper.score} | ${paper.published_date || 'N/A'}
+                </div>
+                <div class="analysis-status">
+                    ${statusBadge}
+                    ${status === 'processing' ? '<div class="progress-bar"><div class="progress-fill" style="width: 50%"></div></div>' : ''}
+                </div>
+                <div class="action-buttons">
+                    ${getActionButtons(paper, status)}
+                </div>
+            `;
+            
+            // イベントリスナーを追加
+            setupCardEvents(card, paper);
+            
+            return card;
+        }
+        
+        // 分析状態を取得
+        function getAnalysisStatus(paper) {
+            if (analysisStatus[paper.id]?.has_analysis) {
+                return 'completed';
+            } else if (paper.has_github) {
+                return 'pending';
+            }
+            return 'not-started';
+        }
+        
+        // ステータスバッジを取得
+        function getStatusBadge(status) {
+            const badges = {
+                'completed': '<span class="status-badge completed">✅ 分析済み</span>',
+                'processing': '<span class="status-badge processing">⏳ 処理中</span>',
+                'pending': '<span class="status-badge pending">📝 未処理</span>',
+                'not-started': '<span class="status-badge not-started">➖ GitHub無し</span>'
+            };
+            return badges[status] || badges['not-started'];
+        }
+        
+        // アクションボタンを取得
+        function getActionButtons(paper, status) {
+            if (status === 'completed') {
+                return `
+                    <button class="btn btn-success" onclick="viewAnalysis('${paper.id}')">
+                        📖 分析を見る
+                    </button>
+                    <button class="btn btn-primary" onclick="regenerateAnalysis('${paper.id}')">
+                        🔄 再生成
+                    </button>
+                `;
+            } else if (status === 'pending') {
+                return `
+                    <button class="btn btn-primary" onclick="generateAnalysis('${paper.id}')">
+                        🚀 分析を開始
+                    </button>
+                `;
+            } else if (status === 'processing') {
+                return `
+                    <button class="btn btn-secondary" disabled>
+                        ⏳ 処理中...
+                    </button>
+                `;
+            } else {
+                return `
+                    <button class="btn btn-secondary" disabled>
+                        ❌ GitHub無し
+                    </button>
+                `;
+            }
+        }
+        
+        // カードイベントを設定
+        function setupCardEvents(card, paper) {
+            // カードクリックで詳細を表示
+            card.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'BUTTON') {
+                    // showPaperDetail(paper);
+                }
+            });
+        }
+        
+        // 分析を表示
+        async function viewAnalysis(paperId) {
+            const status = analysisStatus[paperId];
+            if (status?.has_analysis) {
+                window.open(status.analysis_url, '_blank');
+            }
+        }
+        
+        // 分析を生成
+        async function generateAnalysis(paperId) {
+            const card = document.querySelector(`[data-paper-id="${paperId}"]`);
+            if (card) {
+                // 処理中状態に更新
+                // TODO: リアルタイム更新を実装
+            }
+            
+            try {
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/generate-analysis`, {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    // 状態を更新
+                    analysisStatus[paperId] = { has_analysis: true, analysis_url: result.analysis_url };
+                    renderPapers();
+                    window.open(result.analysis_url, '_blank');
+                } else {
+                    alert('分析の生成に失敗しました: ' + result.error);
+                }
+            } catch (error) {
+                alert('エラーが発生しました: ' + error.message);
+            }
+        }
+        
+        // 分析を再生成
+        async function regenerateAnalysis(paperId) {
+            if (confirm('既存の分析を上書きしますか？')) {
+                await generateAnalysis(paperId);
+            }
+        }
+        
+        // イベントリスナーを設定
+        function setupEventListeners() {
+            // フィルターボタン
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    
+                    const filter = btn.dataset.filter;
+                    applyFilter(filter);
+                });
+            });
+            
+            // 検索
+            document.getElementById('searchInput').addEventListener('input', (e) => {
+                const query = e.target.value.toLowerCase();
+                searchPapers(query);
+            });
+        }
+        
+        // フィルターを適用
+        function applyFilter(filter) {
+            currentFilter = filter;
+            
+            if (filter === 'all') {
+                filteredPapers = [...allPapers];
+            } else if (filter === 'completed') {
+                filteredPapers = allPapers.filter(p => analysisStatus[p.id]?.has_analysis);
+            } else if (filter === 'pending') {
+                filteredPapers = allPapers.filter(p => 
+                    !analysisStatus[p.id]?.has_analysis && p.has_github
+                );
+            } else if (filter === 'github') {
+                filteredPapers = allPapers.filter(p => p.has_github);
+            } else if (filter === 'high-score') {
+                filteredPapers = allPapers.filter(p => p.score >= 90);
+            }
+            
+            renderPapers();
+        }
+        
+        // 論文を検索
+        function searchPapers(query) {
+            if (!query) {
+                applyFilter(currentFilter);
+                return;
+            }
+            
+            filteredPapers = allPapers.filter(paper => 
+                paper.title.toLowerCase().includes(query) ||
+                (paper.authors && paper.authors.toLowerCase().includes(query))
+            );
+            
+            renderPapers();
+        }
+        
+        // ページ読み込み時に初期化
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
