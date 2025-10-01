@@ -1252,6 +1252,21 @@
                 papersData = { papers: statsData.papers };
                 papers = papersData.papers;
                 
+                // 同步所有收藏狀態
+                const allFavorites = [];
+                papers.forEach(paper => {
+                    if (paper.is_favorite) {
+                        allFavorites.push(paper.id);
+                        favorites.add(paper.id);
+                    }
+                });
+                
+                // 更新localStorage
+                if (allFavorites.length > 0) {
+                    localStorage.setItem('paper-favorites', JSON.stringify(allFavorites));
+                    console.log(`Initial sync: ${allFavorites.length} favorites from backend`);
+                }
+                
                 // 更新分数统计
                 updateScoreStats();
                 
@@ -1349,8 +1364,10 @@
                               paper.categories ? paper.categories.slice(0, 3).map(cat => `<span class="tag">${cat.replace('cs.', '')}</span>`).join('') : 
                               `<span class="tag">${paper.primary_category || 'unknown'}</span>`;
             
-            const favoriteStatus = paper.favorited ? '⭐' : '☆';
-            const favoriteText = paper.favorited ? 'お気に入り登録済み' : 'お気に入り';
+            // 檢查收藏狀態（從後端數據或localStorage）
+            const isFavorited = paper.is_favorite || favorites.has(paper.id);
+            const favoriteStatus = isFavorited ? '⭐' : '☆';
+            const favoriteText = isFavorited ? 'お気に入り登録済み' : 'お気に入り';
             
             const githubButton = paper.github_url ? 
                 `<button class="btn github-btn" onclick="window.open('${paper.github_url}', '_blank')">
@@ -1385,7 +1402,7 @@
                     ${paper.summary}
                 </div>
                 <div class="paper-actions">
-                    <button class="btn favorite-btn" onclick="toggleFavorite('${paper.id}')" data-paper-id="${paper.id}">
+                    <button class="btn favorite-btn ${isFavorited ? 'favorited' : ''}" onclick="toggleFavorite('${paper.id}')" data-paper-id="${paper.id}">
                         <span>${favoriteStatus}</span>${favoriteText}
                     </button>
                     <button class="btn btn-primary" onclick="showDetail('${paper.id}')">
@@ -1553,6 +1570,11 @@ async with MsgHub(
             initializeApp();
             setupEventListeners();
             loadPapersData();
+            
+            // 初始化收藏數量顯示
+            setTimeout(() => {
+                updateFavoriteCount();
+            }, 2000);
             
             // 为导航链接添加新的处理
             document.querySelectorAll('.nav-link').forEach(link => {
@@ -2000,6 +2022,23 @@ async with MsgHub(
                 const response = await fetch(`http://localhost:5002/api/papers?min_score=${currentScoreThreshold}`);
                 const data = await response.json();
                 console.log(`Loaded ${data.count} papers`, data);
+                
+                // 同步收藏狀態到localStorage
+                const backendFavorites = [];
+                if (data.papers && data.papers.length > 0) {
+                    data.papers.forEach(paper => {
+                        if (paper.is_favorite) {
+                            backendFavorites.push(paper.id);
+                            favorites.add(paper.id);
+                        }
+                    });
+                }
+                
+                // 更新localStorage
+                if (backendFavorites.length > 0) {
+                    localStorage.setItem('paper-favorites', JSON.stringify(backendFavorites));
+                    console.log(`Synced ${backendFavorites.length} favorites from backend to localStorage`);
+                }
                 
                 const papersContainer = document.getElementById('papersGrid');
                 if (!papersContainer) return;
@@ -3853,11 +3892,34 @@ ${example.code}
         // 本地收藏功能已移除，使用API版本
         
         // お気に入り数統計の更新
-        function updateFavoriteCount() {
-            const count = favorites.size;
-            const element = document.querySelector('[data-stat="favorited"]');
-            if (element) {
-                element.textContent = count;
+        async function updateFavoriteCount() {
+            try {
+                // 從API獲取實際的收藏數量
+                const response = await fetch(`${API_BASE}/papers?favorited=true`);
+                const data = await response.json();
+                const count = data.papers ? data.papers.length : favorites.size;
+                
+                const element = document.querySelector('[data-stat="favorited"]');
+                if (element) {
+                    element.textContent = count;
+                }
+                
+                // 同時更新localStorage
+                if (data.papers && data.papers.length > 0) {
+                    const favoriteIds = data.papers.map(p => p.id);
+                    localStorage.setItem('paper-favorites', JSON.stringify(favoriteIds));
+                    // 更新favorites Set
+                    favorites.clear();
+                    favoriteIds.forEach(id => favorites.add(id));
+                }
+            } catch (error) {
+                // 如果API失敗，使用本地數據
+                console.error('Failed to update favorite count from API:', error);
+                const count = favorites.size;
+                const element = document.querySelector('[data-stat="favorited"]');
+                if (element) {
+                    element.textContent = count;
+                }
             }
         }
         
@@ -3865,15 +3927,17 @@ ${example.code}
         async function showFavorites() {
             console.log('showFavorites called');
             try {
-                // 从API获取收藏的论文
+                // 直接从API获取收藏的论文
                 const response = await fetch(`${API_BASE}/papers?favorited=true`);
                 const data = await response.json();
-                console.log('Favorited papers:', data);
+                
+                const favoritedPapers = data.papers;
+                console.log('Favorited papers count:', favoritedPapers.length);
                 
                 showView('overview');
                 
                 // 如果没有收藏的论文，显示空状态
-                if (data.papers.length === 0) {
+                if (favoritedPapers.length === 0) {
                     showEmptyFavorites();
                     // 更新导航状态
                     document.querySelectorAll('.category-link').forEach(l => l.classList.remove('active'));
@@ -3884,24 +3948,19 @@ ${example.code}
                 // 确保overview-view恢复正常的论文网格
                 restoreOverviewContent();
                 
-                const cards = document.querySelectorAll('.paper-card');
-                let visibleCount = 0;
-                
-                // 创建收藏论文ID的Set
-                const favoritedIds = new Set(data.papers.map(p => p.id));
-                console.log('Favorited IDs:', favoritedIds);
-                
-                cards.forEach(card => {
-                    const paperId = card.getAttribute('data-paper-id');
-                    console.log('Checking card paperId:', paperId, 'is favorited:', favoritedIds.has(paperId));
-                    if (paperId && favoritedIds.has(paperId)) {
-                        card.style.display = 'block';
-                        visibleCount++;
-                    } else {
-                        card.style.display = 'none';
-                    }
-                });
-                console.log('Visible count:', visibleCount);
+                // 清空現有內容，重新創建收藏論文卡片
+                const papersContainer = document.getElementById('papersGrid');
+                if (papersContainer) {
+                    papersContainer.innerHTML = '';
+                    
+                    // 為每篇收藏論文創建卡片
+                    favoritedPapers.forEach(paper => {
+                        const paperCard = createPaperCard(paper);
+                        papersContainer.appendChild(paperCard);
+                    });
+                    
+                    console.log(`Created ${favoritedPapers.length} favorite paper cards`);
+                }
                 
                 // 更新导航状态
                 document.querySelectorAll('.category-link').forEach(l => l.classList.remove('active'));

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>同步收藏狀態</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        .status {
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 8px;
+            background: #2a2a2a;
+        }
+        .success {
+            background: #2a4a2a;
+            border-left: 4px solid #4caf50;
+        }
+        .error {
+            background: #4a2a2a;
+            border-left: 4px solid #f44336;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .paper-item {
+            padding: 5px;
+            margin: 5px 0;
+            background: #3a3a3a;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>📦 同步收藏狀態工具</h1>
+    
+    <div class="status">
+        <h2>當前狀態</h2>
+        <div id="current-status">檢查中...</div>
+    </div>
+
+    <div class="status">
+        <h2>操作</h2>
+        <button onclick="clearLocalStorage()">清除localStorage舊收藏</button>
+        <button onclick="syncFromBackend()">從後端同步收藏</button>
+        <button onclick="openMainPage()">返回主頁面</button>
+    </div>
+
+    <div class="status">
+        <h2>後端收藏的論文</h2>
+        <div id="backend-favorites">載入中...</div>
+    </div>
+
+    <script>
+        // 檢查當前狀態
+        async function checkStatus() {
+            const localStorage_favorites = localStorage.getItem('paper-favorites');
+            const local_count = localStorage_favorites ? JSON.parse(localStorage_favorites).length : 0;
+            
+            document.getElementById('current-status').innerHTML = `
+                <p>📍 localStorage中有 <strong>${local_count}</strong> 篇收藏</p>
+                <p>📍 收藏ID: ${localStorage_favorites || '無'}</p>
+            `;
+            
+            // 獲取後端收藏
+            try {
+                const response = await fetch('http://localhost:5002/api/papers');
+                const data = await response.json();
+                const papers = data.papers || [];
+                const favorites = papers.filter(p => p.is_favorite);
+                
+                let html = `<p>✅ 後端有 <strong>${favorites.length}</strong> 篇收藏</p>`;
+                favorites.forEach(p => {
+                    html += `<div class="paper-item">📄 ${p.id}: ${p.title.substring(0, 60)}...</div>`;
+                });
+                
+                document.getElementById('backend-favorites').innerHTML = html;
+            } catch (error) {
+                document.getElementById('backend-favorites').innerHTML = `<p class="error">錯誤: ${error.message}</p>`;
+            }
+        }
+
+        // 清除localStorage
+        function clearLocalStorage() {
+            localStorage.removeItem('paper-favorites');
+            alert('✅ 已清除localStorage中的舊收藏數據');
+            checkStatus();
+        }
+
+        // 從後端同步
+        async function syncFromBackend() {
+            try {
+                const response = await fetch('http://localhost:5002/api/papers');
+                const data = await response.json();
+                const papers = data.papers || [];
+                const favorites = papers.filter(p => p.is_favorite);
+                const favoriteIds = favorites.map(p => p.id);
+                
+                // 更新localStorage
+                localStorage.setItem('paper-favorites', JSON.stringify(favoriteIds));
+                
+                alert(`✅ 成功同步 ${favoriteIds.length} 篇收藏:\n${favoriteIds.join(', ')}`);
+                checkStatus();
+            } catch (error) {
+                alert(`❌ 同步失敗: ${error.message}`);
+            }
+        }
+
+        // 返回主頁面
+        function openMainPage() {
+            window.location.href = 'http://localhost:8080/paper_research_hub.html';
+        }
+
+        // 頁面載入時檢查狀態
+        window.onload = checkStatus;
+    </script>
+</body>
+</html>

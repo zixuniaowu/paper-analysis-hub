@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>收藏功能測試</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            max-width: 1000px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin: 5px;
+        }
+        .pass { background: #4CAF50; color: white; }
+        .fail { background: #f44336; color: white; }
+        .warning { background: #ff9800; color: white; }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover { background: #1976D2; }
+        pre {
+            background: #263238;
+            color: #aed581;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+        .paper-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 10px;
+        }
+        .paper-item {
+            padding: 8px;
+            margin: 5px 0;
+            background: #f9f9f9;
+            border-left: 3px solid #4CAF50;
+            border-radius: 3px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 收藏功能完整測試</h1>
+    
+    <div class="test-section">
+        <h2>1. API連接測試</h2>
+        <button onclick="testAPI()">測試API</button>
+        <div id="api-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. 收藏數據完整性測試</h2>
+        <button onclick="testFavoriteData()">檢查收藏數據</button>
+        <div id="data-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>3. 模擬收藏頁面載入</h2>
+        <button onclick="simulateFavoritesView()">模擬收藏視圖</button>
+        <div id="simulate-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>4. 主頁面集成測試</h2>
+        <button onclick="openMainPage()">打開主頁面</button>
+        <button onclick="testMainPageAPI()">測試主頁面API</button>
+        <div id="main-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>測試結果總結</h2>
+        <div id="summary"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5002/api';
+        let testResults = {};
+        
+        async function testAPI() {
+            const resultDiv = document.getElementById('api-result');
+            try {
+                // 測試基本API連接
+                const response = await fetch(`${API_BASE}/papers?favorited=true`);
+                if (!response.ok) {
+                    throw new Error(`API響應錯誤: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                const count = data.papers ? data.papers.length : 0;
+                
+                testResults.api = {
+                    status: 'pass',
+                    count: count,
+                    expected: 7
+                };
+                
+                let html = `<span class="status ${count === 7 ? 'pass' : 'fail'}">
+                    API連接: ${count === 7 ? '通過' : '失敗'}
+                </span>`;
+                html += `<p>返回 ${count} 篇收藏論文（期望7篇）</p>`;
+                
+                if (count > 0) {
+                    html += '<div class="paper-list">';
+                    data.papers.forEach(p => {
+                        html += `<div class="paper-item">[${p.id}] ${p.title.substring(0, 50)}... (Score: ${p.score})</div>`;
+                    });
+                    html += '</div>';
+                }
+                
+                resultDiv.innerHTML = html;
+            } catch (error) {
+                testResults.api = { status: 'fail', error: error.message };
+                resultDiv.innerHTML = `<span class="status fail">API測試失敗</span><p>${error.message}</p>`;
+            }
+        }
+        
+        async function testFavoriteData() {
+            const resultDiv = document.getElementById('data-result');
+            try {
+                const response = await fetch(`${API_BASE}/papers?favorited=true`);
+                const data = await response.json();
+                
+                // 檢查預期的7篇論文
+                const expectedIds = ['2503.16282', '2504.13099', '2505.09926', '2506.00530', '2506.09952', '2508.16279', '2509.06784'];
+                const actualIds = data.papers.map(p => p.id);
+                
+                const missing = expectedIds.filter(id => !actualIds.includes(id));
+                const extra = actualIds.filter(id => !expectedIds.includes(id));
+                
+                testResults.data = {
+                    status: missing.length === 0 && extra.length === 0 ? 'pass' : 'fail',
+                    missing: missing,
+                    extra: extra
+                };
+                
+                let html = `<span class="status ${testResults.data.status}">
+                    數據完整性: ${testResults.data.status === 'pass' ? '通過' : '失敗'}
+                </span>`;
+                
+                if (missing.length > 0) {
+                    html += `<p><strong>缺失的論文:</strong> ${missing.join(', ')}</p>`;
+                }
+                if (extra.length > 0) {
+                    html += `<p><strong>多餘的論文:</strong> ${extra.join(', ')}</p>`;
+                }
+                
+                // 檢查分數分佈
+                const scores = data.papers.map(p => p.score || 0);
+                const lowScore = scores.filter(s => s < 80).length;
+                html += `<p>分數分佈: ${lowScore} 篇低於80分</p>`;
+                
+                resultDiv.innerHTML = html;
+            } catch (error) {
+                testResults.data = { status: 'fail', error: error.message };
+                resultDiv.innerHTML = `<span class="status fail">數據測試失敗</span><p>${error.message}</p>`;
+            }
+        }
+        
+        async function simulateFavoritesView() {
+            const resultDiv = document.getElementById('simulate-result');
+            try {
+                // 模擬showFavorites函數的邏輯
+                const response = await fetch(`${API_BASE}/papers?favorited=true`);
+                const data = await response.json();
+                
+                // 創建模擬的論文卡片容器
+                const mockContainer = document.createElement('div');
+                mockContainer.id = 'mock-papers-grid';
+                
+                // 模擬createPaperCard函數（簡化版）
+                data.papers.forEach(paper => {
+                    const card = document.createElement('div');
+                    card.className = 'mock-paper-card';
+                    card.setAttribute('data-paper-id', paper.id);
+                    card.innerHTML = `
+                        <h3>${paper.title}</h3>
+                        <p>Score: ${paper.score}</p>
+                        <button class="mock-favorite-btn favorited">⭐ 收藏</button>
+                    `;
+                    mockContainer.appendChild(card);
+                });
+                
+                const cardCount = mockContainer.children.length;
+                testResults.simulation = {
+                    status: cardCount === 7 ? 'pass' : 'fail',
+                    cardCount: cardCount
+                };
+                
+                let html = `<span class="status ${testResults.simulation.status}">
+                    模擬測試: ${testResults.simulation.status === 'pass' ? '通過' : '失敗'}
+                </span>`;
+                html += `<p>成功創建 ${cardCount} 個論文卡片</p>`;
+                html += `<div style="border: 1px solid #ddd; padding: 10px; max-height: 200px; overflow-y: auto;">`;
+                html += mockContainer.innerHTML;
+                html += `</div>`;
+                
+                resultDiv.innerHTML = html;
+            } catch (error) {
+                testResults.simulation = { status: 'fail', error: error.message };
+                resultDiv.innerHTML = `<span class="status fail">模擬測試失敗</span><p>${error.message}</p>`;
+            }
+        }
+        
+        function openMainPage() {
+            window.open('http://localhost:8080/paper_research_hub.html', '_blank');
+        }
+        
+        async function testMainPageAPI() {
+            const resultDiv = document.getElementById('main-result');
+            try {
+                // 測試主頁面可能使用的API端點
+                const endpoints = [
+                    { name: '收藏論文', url: `${API_BASE}/papers?favorited=true` },
+                    { name: '所有論文', url: `${API_BASE}/papers?min_score=0` },
+                    { name: '高分論文', url: `${API_BASE}/papers?min_score=80` }
+                ];
+                
+                let html = '<h4>API端點測試:</h4>';
+                
+                for (const endpoint of endpoints) {
+                    try {
+                        const response = await fetch(endpoint.url);
+                        const data = await response.json();
+                        const count = data.papers ? data.papers.length : 0;
+                        html += `<p>✅ ${endpoint.name}: ${count} 篇論文</p>`;
+                    } catch (error) {
+                        html += `<p>❌ ${endpoint.name}: 錯誤 - ${error.message}</p>`;
+                    }
+                }
+                
+                resultDiv.innerHTML = html;
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="status fail">主頁面API測試失敗</span><p>${error.message}</p>`;
+            }
+        }
+        
+        function updateSummary() {
+            const summaryDiv = document.getElementById('summary');
+            const tests = Object.keys(testResults).length;
+            const passed = Object.values(testResults).filter(r => r.status === 'pass').length;
+            
+            let html = `<h3>測試完成: ${passed}/${tests} 通過</h3>`;
+            
+            if (passed === tests && tests > 0) {
+                html += '<span class="status pass">所有測試通過！收藏功能正常</span>';
+            } else {
+                html += '<span class="status fail">部分測試失敗，需要修復</span>';
+                html += '<h4>建議修復步驟:</h4><ul>';
+                if (testResults.api && testResults.api.status === 'fail') {
+                    html += '<li>檢查API服務器是否運行在端口5002</li>';
+                }
+                if (testResults.data && testResults.data.status === 'fail') {
+                    html += '<li>檢查papers_data.json中的收藏標記</li>';
+                }
+                html += '</ul>';
+            }
+            
+            summaryDiv.innerHTML = html;
+        }
+        
+        // 自動運行基本測試
+        window.onload = async function() {
+            await testAPI();
+            await testFavoriteData();
+            updateSummary();
+        };
+        
+        // 每次測試後更新總結
+        setInterval(updateSummary, 1000);
+    </script>
+</body>
+</html>

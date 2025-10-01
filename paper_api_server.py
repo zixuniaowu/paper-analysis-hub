@@ -38,7 +38,7 @@ def get_papers():
     if category:
         papers = [p for p in papers if p.get('primary_category') == category]
     if favorited == 'true':
-        papers = [p for p in papers if p.get('favorited')]
+        papers = [p for p in papers if p.get('is_favorite') or p.get('favorited')]
     if min_score > 0:
         papers = [p for p in papers if p.get('score', 0) >= min_score]
         
