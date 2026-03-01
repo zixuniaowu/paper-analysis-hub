@@ -8,7 +8,9 @@ import os
 import requests
 import json
 from datetime import datetime
+from html import escape as html_escape
 import logging
+from jinja2 import Environment, FileSystemLoader
 
 logger = logging.getLogger(__name__)
 
@@ -18,20 +20,16 @@ class PaperAnalyzer:
         """
         初始化分析器
         Args:
-            db: DatabaseManager实例（可选，用于新版API）
+            db: DatabaseManager实例
         """
         self.db = db
         self.analysis_dir = 'analysis_reports'
         if not os.path.exists(self.analysis_dir):
             os.makedirs(self.analysis_dir)
-        
-        # 兼容旧版：如果没有传db，使用PaperCollector
+
         if not db:
-            try:
-                from paper_collector import PaperCollector
-                self.collector = PaperCollector('papers_data.json')
-            except Exception as e:
-                logger.warning(f"无法初始化PaperCollector: {e}")
+            from database import DatabaseManager
+            self.db = DatabaseManager('papers.db')
     
     def has_analysis_page(self, paper_id):
         """检查是否已存在分析页面"""
@@ -214,14 +212,47 @@ class PaperAnalyzer:
         return advantages[:5]  # 最多5个优势
     
     def generate_html_page(self, paper_id, analysis_data):
-        """生成HTML分析页面"""
-        
+        """使用Jinja2模板生成HTML分析页面"""
+        template_dir = os.path.join(os.path.dirname(__file__), 'templates')
+        env = Environment(loader=FileSystemLoader(template_dir), autoescape=True)
+        template = env.get_template('analysis_report.html')
+
+        authors = analysis_data.get('authors', [])
+        authors_display = ', '.join(authors[:3]) + ('等' if len(authors) > 3 else '')
+
+        return template.render(
+            title=analysis_data['title'],
+            authors_display=authors_display,
+            categories_display=', '.join(analysis_data.get('categories', [])),
+            score=int(analysis_data.get('score', 0)),
+            generated_at=analysis_data.get('generated_at', ''),
+            arxiv_url=analysis_data.get('arxiv_url', ''),
+            github_url=analysis_data.get('github_url', ''),
+            summary=analysis_data.get('summary', ''),
+            tech_features=analysis_data.get('tech_features', []),
+            advantages=analysis_data.get('advantages', []),
+            applications=analysis_data.get('applications', []),
+            github_info=analysis_data.get('github_info'),
+            score_description=self.get_score_description(analysis_data.get('score', 0)),
+            feature_icons=['⚡', '🔬', '🎯', '🚀', '💎', '🔧'],
+            app_icons=['🏢', '🔍', '🎨', '🤖', '📱', '🌐']
+        )
+
+    def _generate_html_page_legacy(self, paper_id, analysis_data):
+        """[LEGACY] 旧版内联HTML生成 - 保留作为后备"""
+        safe_title = html_escape(analysis_data['title'])
+        safe_authors = [html_escape(a) for a in analysis_data['authors']]
+        safe_summary = html_escape(analysis_data['summary'])
+        safe_categories = [html_escape(c) for c in analysis_data['categories']]
+        safe_arxiv_url = html_escape(analysis_data.get('arxiv_url', ''))
+        safe_github_url = html_escape(analysis_data.get('github_url', ''))
+
         html_template = f"""<!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{analysis_data['title']} - 詳細分析</title>
+    <title>{safe_title} - 詳細分析</title>
     <style>
         * {{
             margin: 0;
@@ -427,21 +458,21 @@ class PaperAnalyzer:
         <a href="javascript:history.back()" class="back-btn">← 論文リストに戻る</a>
         
         <header>
-            <h1>📄 {analysis_data['title']}</h1>
+            <h1>{safe_title}</h1>
             <div class="paper-info">
-                <p><strong>📝 著者:</strong> {', '.join(analysis_data['authors'][:3])}{'等' if len(analysis_data['authors']) > 3 else ''}</p>
-                <p><strong>🏷️ カテゴリ:</strong> {', '.join(analysis_data['categories'])}</p>
-                <p><strong>🎯 品質スコア:</strong> <span class="score-badge">{analysis_data['score']}点</span></p>
-                <p><strong>📅 分析日:</strong> {analysis_data['generated_at']}</p>
-                <p><strong>🔗 論文リンク:</strong> <a href="{analysis_data['arxiv_url']}" style="color: #fff;" target="_blank">arXiv</a></p>
-                {f'<p><strong>💻 GitHub:</strong> <a href="{analysis_data["github_url"]}" style="color: #fff;" target="_blank">ソースコード</a></p>' if analysis_data['github_url'] else ''}
+                <p><strong>著者:</strong> {', '.join(safe_authors[:3])}{'等' if len(safe_authors) > 3 else ''}</p>
+                <p><strong>カテゴリ:</strong> {', '.join(safe_categories)}</p>
+                <p><strong>品質スコア:</strong> <span class="score-badge">{int(analysis_data['score'])}点</span></p>
+                <p><strong>分析日:</strong> {html_escape(analysis_data['generated_at'])}</p>
+                <p><strong>論文リンク:</strong> <a href="{safe_arxiv_url}" style="color: #fff;" target="_blank">arXiv</a></p>
+                {f'<p><strong>GitHub:</strong> <a href="{safe_github_url}" style="color: #fff;" target="_blank">ソースコード</a></p>' if analysis_data['github_url'] else ''}
             </div>
         </header>
 
         <section class="section">
-            <h2>📖 論文概要</h2>
+            <h2>論文概要</h2>
             <div class="summary-box">
-                {analysis_data['summary']}
+                {safe_summary}
             </div>
         </section>
 
@@ -573,71 +604,52 @@ class PaperAnalyzer:
     
     def generate_analysis_page(self, paper_id):
         """为指定论文生成分析页面"""
-        # 获取论文信息
-        paper = None
-        for p in self.collector.papers['papers']:
-            if p.get('id') == paper_id:
-                paper = p
-                break
-        
+        paper = self.db.get_paper_by_id(paper_id)
+
         if not paper:
             return False, "论文未找到"
-        
+
         if not paper.get('github_url'):
             return False, "论文没有GitHub链接"
-        
-        # 如果已存在分析页面，返回URL
+
         if self.has_analysis_page(paper_id):
             return True, self.get_analysis_page_url(paper_id)
-        
+
         try:
-            print(f"正在分析论文: {paper.get('title', '')[:50]}...")
-            
-            # 分析GitHub仓库
+            logger.info(f"正在分析论文: {paper.get('title', '')[:50]}...")
+
             github_info = None
             if paper.get('github_url'):
-                print("分析GitHub仓库...")
                 github_info = self.analyze_github_repo(paper['github_url'])
-            
-            # 生成分析内容
-            print("生成分析内容...")
+
             analysis_data = self.generate_analysis_content(paper, github_info)
-            
-            # 生成HTML页面
-            print("生成HTML页面...")
             html_content = self.generate_html_page(paper_id, analysis_data)
-            
-            # 保存页面文件
+
             filename = f"{paper_id}_analysis.html"
             filepath = os.path.join(self.analysis_dir, filename)
-            
+
             with open(filepath, 'w', encoding='utf-8') as f:
                 f.write(html_content)
-            
-            # 更新论文状态
-            paper['analysis_generated'] = True
-            paper['analysis_url'] = self.get_analysis_page_url(paper_id)
-            paper['analysis_generated_at'] = datetime.now().isoformat()
-            
-            # 保存数据
-            with open('papers_data.json', 'w', encoding='utf-8') as f:
-                json.dump(self.collector.papers, f, ensure_ascii=False, indent=2)
-            
-            print(f"✅ 分析页面生成完成: {filepath}")
+
+            # 记录分析报告到数据库
+            self.db.add_analysis_report(paper_id, 'detailed', filepath)
+
+            logger.info(f"分析页面生成完成: {filepath}")
             return True, self.get_analysis_page_url(paper_id)
-            
+
         except Exception as e:
-            print(f"❌ 生成分析页面失败: {e}")
+            logger.error(f"生成分析页面失败: {e}")
             return False, str(e)
 
 if __name__ == '__main__':
-    analyzer = PaperAnalyzer()
-    
-    # 测试生成分析页面
+    from database import DatabaseManager
+    db = DatabaseManager('papers.db')
+    analyzer = PaperAnalyzer(db=db)
+
     test_paper_id = "2508.16279"  # AgentScope
     success, result = analyzer.generate_analysis_page(test_paper_id)
-    
+
     if success:
-        print(f"✅ 分析页面生成成功: {result}")
+        print(f"分析页面生成成功: {result}")
     else:
-        print(f"❌ 分析页面生成失败: {result}")
+        print(f"分析页面生成失败: {result}")

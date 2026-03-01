@@ -155,48 +155,73 @@ class DatabaseManager:
             logger.error(f"添加论文失败 {paper.get('id')}: {e}")
             return False
     
+    def _build_filter_query(self, status: Optional[str] = None,
+                            category: Optional[str] = None,
+                            min_score: int = 0, favorited: bool = False,
+                            search: str = ''):
+        """构建筛选条件的WHERE子句和参数"""
+        where = ' WHERE 1=1'
+        params = []
+
+        if status:
+            where += ' AND status = ?'
+            params.append(status)
+
+        if category:
+            where += ' AND primary_category = ?'
+            params.append(category)
+
+        if min_score > 0:
+            where += ' AND score >= ?'
+            params.append(min_score)
+
+        if favorited:
+            where += ' AND is_favorite = 1'
+
+        if search:
+            where += ' AND (title LIKE ? OR summary LIKE ?)'
+            like_term = f'%{search}%'
+            params.extend([like_term, like_term])
+
+        return where, params
+
     def get_papers(self, status: Optional[str] = None, category: Optional[str] = None,
-                   min_score: int = 0, favorited: bool = False, 
+                   min_score: int = 0, favorited: bool = False, search: str = '',
                    limit: Optional[int] = None, offset: int = 0) -> List[Dict]:
-        """获取论文列表（支持筛选）"""
+        """获取论文列表（支持筛选和搜索）"""
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            
-            query = 'SELECT * FROM papers WHERE 1=1'
-            params = []
-            
-            if status:
-                query += ' AND status = ?'
-                params.append(status)
-            
-            if category:
-                query += ' AND primary_category = ?'
-                params.append(category)
-            
-            if min_score > 0:
-                query += ' AND score >= ?'
-                params.append(min_score)
-            
-            if favorited:
-                query += ' AND is_favorite = 1'
-            
-            query += ' ORDER BY score DESC, published DESC'
-            
+
+            where, params = self._build_filter_query(status, category, min_score, favorited, search)
+            query = 'SELECT * FROM papers' + where + ' ORDER BY score DESC, published DESC'
+
             if limit:
-                query += f' LIMIT {limit} OFFSET {offset}'
-            
+                query += ' LIMIT ? OFFSET ?'
+                params.extend([limit, offset])
+
             cursor.execute(query, params)
             rows = cursor.fetchall()
-            
+
             papers = []
             for row in rows:
                 paper = dict(row)
-                # 解析JSON字段
                 paper['authors'] = json.loads(paper['authors']) if paper['authors'] else []
                 paper['categories'] = json.loads(paper['categories']) if paper['categories'] else []
                 papers.append(paper)
-            
+
             return papers
+
+    def count_papers(self, status: Optional[str] = None, category: Optional[str] = None,
+                     min_score: int = 0, favorited: bool = False, search: str = '') -> int:
+        """获取符合条件的论文总数"""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+
+            where, params = self._build_filter_query(status, category, min_score, favorited, search)
+            query = 'SELECT COUNT(*) as total FROM papers' + where
+
+            cursor.execute(query, params)
+            return cursor.fetchone()['total']
     
     def get_paper_by_id(self, paper_id: str) -> Optional[Dict]:
         """根据ID获取论文"""
@@ -246,6 +271,20 @@ class DatabaseManager:
             logger.error(f"切换收藏失败 {paper_id}: {e}")
             return None
     
+    def update_paper_score(self, paper_id: str, score: int) -> bool:
+        """更新论文评分"""
+        try:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    'UPDATE papers SET score = ?, updated_at = ? WHERE id = ?',
+                    (score, datetime.now().isoformat(), paper_id)
+                )
+                return cursor.rowcount > 0
+        except Exception as e:
+            logger.error(f"更新评分失败 {paper_id}: {e}")
+            return False
+
     def update_notes(self, paper_id: str, notes: str) -> bool:
         """更新论文笔记"""
         try:

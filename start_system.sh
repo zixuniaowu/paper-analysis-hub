@@ -46,8 +46,8 @@ EOF
 echo ""
 echo "🚀 启动选项"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "  1. 启动最终版API服务器（推荐）"
-echo "  2. 启动基础API服务器"
+echo "  1. 启动API服务器（推荐）"
+echo "  2. 启动API服务器（调试模式）"
 echo "  3. 运行测试套件"
 echo "  4. 批量分析高分论文"
 echo "  5. 查看API文档"
@@ -58,21 +58,19 @@ read -p "请选择 [1-5]: " choice
 case $choice in
     1)
         echo ""
-        echo "🎯 启动最终版API服务器..."
+        echo "🎯 启动API服务器..."
         echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         echo "  主页:      http://localhost:5002/"
-        echo "  健康检查:  http://localhost:5002/health"
-        echo "  API文档:   http://localhost:5002/api/docs"
         echo "  统计:      http://localhost:5002/api/stats"
         echo ""
         echo "按 Ctrl+C 停止服务器"
         echo ""
-        python3 paper_api_server_final.py
+        python3 paper_api_server.py
         ;;
     2)
         echo ""
-        echo "🎯 启动基础API服务器..."
-        python3 paper_api_server_new.py
+        echo "🎯 启动API服务器（调试模式）..."
+        FLASK_DEBUG=1 python3 paper_api_server.py
         ;;
     3)
         echo ""
