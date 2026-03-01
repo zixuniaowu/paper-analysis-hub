@@ -1,0 +1,145 @@
+# EV充電器系統告警規則
+groups:
+  - name: ev_charger_alerts
+    rules:
+      # API 服務告警
+      - alert: APIServiceDown
+        expr: up{job="ev-charger-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "EV充電器API服務離線"
+          description: "API服務已離線超過1分鐘"
+
+      - alert: HighAPILatency
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API響應延遲過高"
+          description: "95%的API請求延遲超過500ms"
+
+      # 資料庫告警
+      - alert: PostgreSQLDown
+        expr: up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL資料庫離線"
+          description: "主資料庫已離線"
+
+      - alert: HighDatabaseConnections
+        expr: pg_stat_database_numbackends > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "資料庫連接數過高"
+          description: "資料庫連接數超過80個"
+
+      # Redis 告警
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis服務離線"
+          description: "Redis緩存服務已離線"
+
+      - alert: HighRedisMemoryUsage
+        expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis記憶體使用率過高"
+          description: "Redis記憶體使用率超過90%"
+
+      # 存儲告警
+      - alert: MinIODown
+        expr: up{job="minio"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MinIO對象存儲離線"
+          description: "對象存儲服務已離線"
+
+      - alert: HighStorageUsage
+        expr: minio_disk_storage_used_percent > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "存儲空間使用率過高"
+          description: "存儲使用率超過85%"
+
+      # 系統資源告警
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU使用率過高"
+          description: "系統CPU使用率超過80%"
+
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "記憶體使用率過高"
+          description: "系統記憶體使用率超過85%"
+
+      - alert: LowDiskSpace
+        expr: (1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100 > 90
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "磁盤空間不足"
+          description: "磁盤空間使用率超過90%"
+
+      # 應用層告警
+      - alert: HighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) / rate(http_requests_total[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "錯誤率過高"
+          description: "API錯誤率超過5%"
+
+      - alert: CeleryTaskBacklog
+        expr: celery_tasks_waiting > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Celery任務積壓"
+          description: "等待處理的任務超過100個"
+
+      # Google API 告警
+      - alert: GoogleAPIQuotaExceeded
+        expr: google_api_quota_exceeded_total > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Google API配額超限"
+          description: "Google API調用超出配額限制"
+
+      - alert: HighGoogleAPICost
+        expr: google_api_cost_daily > 100
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "API成本過高"
+          description: "日API成本超過$100"

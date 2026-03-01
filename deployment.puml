@@ -1,0 +1,130 @@
+@startuml EV_Charger_Deployment
+skinparam backgroundColor #f8f9fa
+skinparam node {
+    BackgroundColor #ffffff
+    BorderColor #4a90e2
+}
+
+title EV充電器識別システム - デプロイメント図\n(Deployment Architecture)
+
+cloud "外部サービス" as ExternalServices {
+    [Google Street View API]
+    [Google Places API]
+    [CDN (CloudFlare)]
+}
+
+node "Load Balancer Cluster" as LBCluster {
+    [NGINX 1] as nginx1
+    [NGINX 2] as nginx2
+    [NGINX 3] as nginx3
+}
+
+node "Kubernetes Cluster" as K8sCluster {
+    package "API Tier" {
+        [FastAPI Pod 1] as api1
+        [FastAPI Pod 2] as api2
+        [FastAPI Pod 3] as api3
+        [API Gateway] as gateway
+    }
+    
+    package "AI Processing Tier" {
+        [YOLOv8 Service] as yolo
+        [ViT Service] as vit
+        [OCR Service] as ocr
+        [Ensemble Service] as ensemble
+    }
+    
+    package "Worker Tier" {
+        [Celery Worker 1] as worker1
+        [Celery Worker 2] as worker2
+        [Celery Worker 3] as worker3
+        [Redis Queue] as redis_queue
+    }
+    
+    package "Storage Tier" {
+        [PostgreSQL Master] as pg_master
+        [PostgreSQL Replica] as pg_replica
+        [MinIO Cluster] as minio
+        [Redis Cache] as redis_cache
+    }
+}
+
+node "GPU Cluster" as GPUCluster {
+    [NVIDIA T4 Node 1] as gpu1
+    [NVIDIA T4 Node 2] as gpu2
+    [NVIDIA A100 Node] as gpu3
+}
+
+node "Monitoring Stack" as MonitoringStack {
+    [Prometheus] as prometheus
+    [Grafana] as grafana
+    [ELK Stack] as elk
+    [Jaeger] as jaeger
+}
+
+node "CI/CD Infrastructure" as CICDInfra {
+    [Jenkins/GitLab CI] as cicd
+    [Docker Registry] as registry
+    [Helm Charts] as helm
+}
+
+' 接続関係
+ExternalServices --> LBCluster : HTTPS/443
+LBCluster --> gateway : HTTP/8080
+gateway --> api1
+gateway --> api2
+gateway --> api3
+
+api1 --> ensemble
+api2 --> ensemble
+api3 --> ensemble
+
+ensemble --> yolo
+ensemble --> vit
+ensemble --> ocr
+
+yolo --> GPUCluster : GPU Processing
+vit --> GPUCluster : GPU Processing
+ocr --> GPUCluster : GPU Processing
+
+api1 --> redis_queue : Task Queue
+api2 --> redis_queue : Task Queue
+api3 --> redis_queue : Task Queue
+
+worker1 --> redis_queue : Task Processing
+worker2 --> redis_queue : Task Processing
+worker3 --> redis_queue : Task Processing
+
+worker1 --> pg_master : Write
+worker2 --> pg_master : Write
+worker3 --> pg_master : Write
+
+api1 --> pg_replica : Read
+api2 --> pg_replica : Read
+api3 --> pg_replica : Read
+
+api1 --> redis_cache : Cache
+api2 --> redis_cache : Cache
+api3 --> redis_cache : Cache
+
+worker1 --> minio : File Storage
+worker2 --> minio : File Storage
+worker3 --> minio : File Storage
+
+' モニタリング接続
+K8sCluster --> prometheus : Metrics
+prometheus --> grafana : Visualization
+K8sCluster --> elk : Logs
+K8sCluster --> jaeger : Tracing
+
+' CI/CD接続
+CICDInfra --> registry : Docker Images
+registry --> K8sCluster : Deploy
+
+note top of GPUCluster : GPU Requirements:\n- NVIDIA T4 (16GB) x2\n- NVIDIA A100 (40GB) x1\n- CUDA 11.8+\n- TensorRT 8.5+
+
+note top of K8sCluster : Kubernetes Specs:\n- 8 CPU Cores per Pod\n- 16GB RAM per Pod\n- 100GB Storage\n- Auto-scaling enabled
+
+note top of MonitoringStack : SLA Monitoring:\n- Uptime: 99.9%\n- Latency P95: <100ms\n- Throughput: 10K req/day\n- Error Rate: <0.1%
+
+@enduml

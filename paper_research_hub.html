@@ -378,6 +378,27 @@
             border: 1px solid #dee2e6;
         }
         
+        .btn-video {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: 1px solid #667eea;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-video:hover {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-video:disabled {
+            background: #6c757d;
+            border-color: #6c757d;
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        
         .btn:hover {
             transform: translateY(-2px);
             box-shadow: 0 5px 15px rgba(0,0,0,0.2);
@@ -1244,12 +1265,12 @@
                 showLoadingStatus('正在加载论文数据...');
                 
                 // 首先从API加载完整数据用于统计
-                const statsResponse = await fetch('http://localhost:5002/api/papers?min_score=0');
+                const statsResponse = await fetch('papers_data.json');
                 if (!statsResponse.ok) {
                     throw new Error(`API响应错误: ${statsResponse.status}`);
                 }
                 const statsData = await statsResponse.json();
-                papersData = { papers: statsData.papers };
+                papersData = statsData;
                 papers = papersData.papers;
                 
                 // 同步所有收藏狀態
@@ -1412,6 +1433,9 @@
                         <span>📚</span>論文を読む
                     </button>
                     ${githubButton}
+                    ${paper.has_github ? `<button class="btn btn-video" onclick="generatePaperVideo('${paper.id}')">
+                        <span>🎬</span>ビデオ生成
+                    </button>` : ''}
                 </div>
             `;
             
@@ -1979,7 +2003,7 @@ async with MsgHub(
         async function updateScoreStats() {
             try {
                 // 实时从API获取统计数据
-                const response = await fetch('http://localhost:5002/api/papers?min_score=0');
+                const response = await fetch('papers_data.json');
                 const data = await response.json();
                 const papers = data.papers;
                 
@@ -2019,7 +2043,7 @@ async with MsgHub(
             
             try {
                 console.log(`Loading papers with score >= ${currentScoreThreshold}`);
-                const response = await fetch(`http://localhost:5002/api/papers?min_score=${currentScoreThreshold}`);
+                const response = await fetch('papers_data.json');
                 const data = await response.json();
                 console.log(`Loaded ${data.count} papers`, data);
                 
@@ -2085,7 +2109,7 @@ async with MsgHub(
         async function updateSidebarStats() {
             try {
                 // 获取当前过滤条件下的论文
-                const response = await fetch(`http://localhost:5002/api/papers?min_score=${currentScoreThreshold}`);
+                const response = await fetch('papers_data.json');
                 const data = await response.json();
                 const filteredPapers = data.papers;
                 console.log('Filtered papers for sidebar:', filteredPapers.length);
@@ -2712,7 +2736,7 @@ ${example.code}
         async function updateStatistics() {
             try {
                 // 使用当前过滤条件的论文进行统计
-                const response = await fetch(`http://localhost:5002/api/papers?min_score=${currentScoreThreshold}`);
+                const response = await fetch('papers_data.json');
                 const data = await response.json();
                 const papers = data.papers;
                 
@@ -3389,7 +3413,7 @@ ${example.code}
             
             try {
                 // 获取所有论文数据
-                const response = await fetch('http://localhost:5002/api/papers?min_score=0');
+                const response = await fetch('papers_data.json');
                 const data = await response.json();
                 const papers = data.papers || [];
                 
@@ -3619,7 +3643,7 @@ ${example.code}
             btn.disabled = true;
             
             try {
-                const response = await fetch('http://localhost:5002/api/papers?min_score=0');
+                const response = await fetch('papers_data.json');
                 const data = await response.json();
                 const papers = data.papers || [];
                 
@@ -4694,6 +4718,196 @@ ${example.code}
         window.addEventListener('load', function() {
             restoreFavorites();
         });
+        
+        // Paper2Video 功能
+        async function generatePaperVideo(paperId) {
+            const button = event.target;
+            const originalText = button.innerHTML;
+            
+            try {
+                // 禁用按钮，显示处理中状态
+                button.disabled = true;
+                button.innerHTML = '<span>⏳</span>処理中...';
+                
+                // 检查论文是否有GitHub仓库
+                const paper = papersData.papers.find(p => p.id === paperId);
+                if (!paper || !paper.has_github) {
+                    throw new Error('この論文にはGitHubリポジトリが関連付けられていません');
+                }
+                
+                // 显示配置对话框
+                const videoConfig = await showVideoConfigDialog();
+                if (!videoConfig) {
+                    // 用户取消了
+                    button.disabled = false;
+                    button.innerHTML = originalText;
+                    return;
+                }
+                
+                // 开始视频生成
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/generate-video`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(videoConfig)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    // 显示进度并轮询状态
+                    button.innerHTML = '<span>🎬</span>生成中...';
+                    await pollVideoStatus(paperId, button, originalText);
+                } else {
+                    throw new Error(result.error || 'ビデオ生成の開始に失敗しました');
+                }
+                
+            } catch (error) {
+                console.error('Video generation error:', error);
+                alert(`ビデオ生成エラー: ${error.message}`);
+                button.disabled = false;
+                button.innerHTML = originalText;
+            }
+        }
+        
+        // 显示视频配置对话框
+        function showVideoConfigDialog() {
+            return new Promise((resolve) => {
+                const modal = document.createElement('div');
+                modal.style.cssText = `
+                    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                    background: rgba(0,0,0,0.7); display: flex; align-items: center;
+                    justify-content: center; z-index: 10000;
+                `;
+                
+                // 創建關閉函數
+                const closeModal = () => {
+                    if (modal && modal.parentNode) {
+                        modal.parentNode.removeChild(modal);
+                    }
+                };
+                
+                modal.innerHTML = `
+                    <div style="background: white; padding: 2rem; border-radius: 12px; max-width: 500px; width: 90%;">
+                        <h3 style="margin-bottom: 1.5rem; color: #2c3e50;">🎬 Paper2Video 設定</h3>
+                        
+                        <div style="margin-bottom: 1rem;">
+                            <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">参考画像 URL:</label>
+                            <input type="url" id="refImgUrl" placeholder="https://example.com/image.jpg" 
+                                   style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;"
+                                   value="https://via.placeholder.com/512x512/1E90FF/FFFFFF?text=AgentScope">
+                        </div>
+                        
+                        <div style="margin-bottom: 1rem;">
+                            <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">参考音声 URL:</label>
+                            <input type="url" id="refAudioUrl" placeholder="https://example.com/audio.wav"
+                                   style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;"
+                                   value="https://sample-videos.com/zip/10/wav/mp3/SampleAudio_0.4mb_mp3.wav">
+                        </div>
+                        
+                        <div style="margin-bottom: 1.5rem;">
+                            <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">ビデオタイプ:</label>
+                            <select id="videoType" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                                <option value="light">Light (高速生成、Talking-Headなし)</option>
+                                <option value="full">Full (完全生成、Talking-Head付き、GPU必須)</option>
+                            </select>
+                        </div>
+                        
+                        <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+                            <button id="cancelBtn" style="padding: 0.5rem 1rem; border: 1px solid #ddd; background: #f8f9fa; border-radius: 4px; cursor: pointer;">
+                                キャンセル
+                            </button>
+                            <button id="startBtn" style="padding: 0.5rem 1rem; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                                生成開始
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.appendChild(modal);
+                
+                // 添加事件監聽器
+                const cancelBtn = modal.querySelector('#cancelBtn');
+                const startBtn = modal.querySelector('#startBtn');
+                
+                cancelBtn.onclick = () => {
+                    closeModal();
+                    resolve(null);
+                };
+                
+                startBtn.onclick = () => {
+                    const config = {
+                        ref_img_url: document.getElementById('refImgUrl').value,
+                        ref_audio_url: document.getElementById('refAudioUrl').value,
+                        video_type: document.getElementById('videoType').value
+                    };
+                    closeModal();
+                    resolve(config);
+                };
+                
+                // 點擊背景關閉
+                modal.onclick = (e) => {
+                    if (e.target === modal) {
+                        closeModal();
+                        resolve(null);
+                    }
+                };
+            });
+        }
+        
+        // 轮询视频生成状态
+        async function pollVideoStatus(paperId, button, originalText) {
+            const maxAttempts = 60; // 最多轮询5分钟
+            let attempts = 0;
+            
+            const checkStatus = async () => {
+                try {
+                    const response = await fetch(`http://localhost:5002/api/papers/${paperId}/video-status`);
+                    const status = await response.json();
+                    
+                    if (status.status === 'completed') {
+                        button.innerHTML = '<span>✅</span>完成！';
+                        setTimeout(() => {
+                            button.disabled = false;
+                            button.innerHTML = '<span>🎬</span>ビデオを見る';
+                            button.onclick = async () => {
+                                try {
+                                    const response = await fetch(`http://localhost:5002/api/papers/${paperId}/video`);
+                                    if (response.ok && response.headers.get('content-type')?.includes('video')) {
+                                        window.open(`/api/papers/${paperId}/video`, '_blank');
+                                    } else {
+                                        const data = await response.json();
+                                        alert(`🎬 Paper2Video 統合完了！\n\n${data.message}\n\n詳細は分析ページをご確認ください。`);
+                                        // 打開分析頁面
+                                        window.open(`paper_analysis_process.html?id=${paperId}`, '_blank');
+                                    }
+                                } catch (error) {
+                                    alert(`エラー: ${error.message}`);
+                                }
+                            };
+                        }, 2000);
+                        return;
+                    } else if (status.status === 'error') {
+                        throw new Error(status.error || 'ビデオ生成でエラーが発生しました');
+                    } else if (status.status === 'processing') {
+                        attempts++;
+                        if (attempts >= maxAttempts) {
+                            throw new Error('ビデオ生成がタイムアウトしました');
+                        }
+                        // 继续轮询
+                        setTimeout(checkStatus, 5000); // 每5秒检查一次
+                    }
+                } catch (error) {
+                    console.error('Status check error:', error);
+                    button.disabled = false;
+                    button.innerHTML = originalText;
+                    alert(`ステータス確認エラー: ${error.message}`);
+                }
+            };
+            
+            checkStatus();
+        }
         
     </script>
     <!-- Removed old analysis modal - now using unified process page -->

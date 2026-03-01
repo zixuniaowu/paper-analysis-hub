@@ -1,0 +1,138 @@
+@startuml EV_Charger_System_Architecture
+skinparam backgroundColor #f8f9fa
+skinparam shadowing false
+skinparam roundcorner 15
+skinparam rectangle {
+    BackgroundColor #ffffff
+    BorderColor #4a90e2
+    FontColor #2c3e50
+}
+
+title EV充電器識別システム - システム架構図\n(EV Charger Recognition System Architecture)
+
+package "データ収集層 (Data Collection Layer)" as DataLayer #e8f4fd {
+    rectangle "Google Street View API" as StreetViewAPI #ffffff
+    rectangle "Google Places API" as PlacesAPI #ffffff
+    rectangle "Mobile App Upload" as MobileApp #ffffff
+    rectangle "Web Crawler" as WebCrawler #ffffff
+    rectangle "Manual Collection" as ManualCollection #ffffff
+}
+
+package "データ処理・管理層 (Data Processing Layer)" as ProcessingLayer #f0f8ff {
+    rectangle "Image Preprocessor\n(OpenCV)" as ImagePreprocessor #ffffff
+    rectangle "Quality Assessment\n(Blur Detection)" as QualityAssessment #ffffff
+    rectangle "Data Augmentation\n(Albumentations)" as DataAugmentation #ffffff
+    rectangle "Annotation System\n(Label Studio)" as AnnotationSystem #ffffff
+    
+    database "PostgreSQL\n(Metadata)" as PostgreDB #ffeaa7
+    database "MinIO\n(Image Storage)" as MinIOStorage #ffeaa7
+    database "Redis\n(Cache)" as RedisCache #ffeaa7
+}
+
+package "AI処理層 (AI Processing Layer)" as AILayer #e8f8f5 {
+    rectangle "Object Detection\n(YOLOv8)" as YOLODetection #ffffff {
+        note right : mAP > 0.94\nInference: <30ms
+    }
+    
+    rectangle "Image Classification\n(Vision Transformer)" as ViTClassification #ffffff {
+        note right : Accuracy > 91%\n200 Classes
+    }
+    
+    rectangle "OCR System\n(PaddleOCR + TrOCR)" as OCRSystem #ffffff {
+        note right : Text Recognition\nManufacturer/Model
+    }
+    
+    rectangle "Feature Fusion\n(Ensemble)" as FeatureFusion #ffffff
+    rectangle "Confidence Scoring" as ConfidenceScoring #ffffff
+}
+
+package "ビジネスロジック層 (Business Logic Layer)" as BusinessLayer #fff8e1 {
+    rectangle "Result Validator" as ResultValidator #ffffff
+    rectangle "Database Matcher" as DatabaseMatcher #ffffff
+    rectangle "Active Learning\nManager" as ActiveLearning #ffffff
+    rectangle "Model Updater" as ModelUpdater #ffffff
+    
+    database "Charger Database\n(Specifications)" as ChargerDB #ffeaa7
+}
+
+package "API・サービス層 (API & Service Layer)" as APILayer #f3e5f5 {
+    rectangle "FastAPI Server\n(REST API)" as FastAPIServer #ffffff
+    rectangle "WebSocket\n(Real-time)" as WebSocketService #ffffff
+    rectangle "GraphQL\n(Query API)" as GraphQLService #ffffff
+    rectangle "gRPC Service\n(High Performance)" as gRPCService #ffffff
+    rectangle "API Gateway\n(Rate Limiting)" as APIGateway #ffffff
+}
+
+package "フロントエンド層 (Frontend Layer)" as FrontendLayer #e8f5e8 {
+    rectangle "Web Dashboard\n(React)" as WebDashboard #ffffff
+    rectangle "Mobile App\n(React Native)" as MobileAppUI #ffffff
+    rectangle "Admin Panel\n(Vue.js)" as AdminPanel #ffffff
+}
+
+package "モニタリング・運用層 (Monitoring & Operations)" as MonitoringLayer #fdf2e9 {
+    rectangle "Prometheus\n(Metrics)" as Prometheus #ffffff
+    rectangle "Grafana\n(Visualization)" as Grafana #ffffff
+    rectangle "ELK Stack\n(Logging)" as ELKStack #ffffff
+    rectangle "Jaeger\n(Tracing)" as Jaeger #ffffff
+    rectangle "Alert Manager" as AlertManager #ffffff
+}
+
+package "インフラ層 (Infrastructure Layer)" as InfraLayer #f0f0f0 {
+    rectangle "Kubernetes\n(Orchestration)" as Kubernetes #ffffff
+    rectangle "Docker\n(Containerization)" as Docker #ffffff
+    rectangle "NGINX\n(Load Balancer)" as NGINX #ffffff
+    rectangle "CI/CD Pipeline\n(Jenkins/GitLab)" as CICD #ffffff
+}
+
+' データフロー
+DataLayer --> ProcessingLayer : Raw Images
+StreetViewAPI --> ImagePreprocessor
+PlacesAPI --> ImagePreprocessor
+MobileApp --> ImagePreprocessor
+WebCrawler --> ImagePreprocessor
+ManualCollection --> ImagePreprocessor
+
+ImagePreprocessor --> QualityAssessment
+QualityAssessment --> DataAugmentation
+DataAugmentation --> AnnotationSystem
+AnnotationSystem --> MinIOStorage
+ImagePreprocessor --> PostgreDB
+
+ProcessingLayer --> AILayer : Processed Images
+MinIOStorage --> YOLODetection
+MinIOStorage --> ViTClassification
+MinIOStorage --> OCRSystem
+
+YOLODetection --> FeatureFusion : Detection Results
+ViTClassification --> FeatureFusion : Classification Results
+OCRSystem --> FeatureFusion : Text Results
+
+FeatureFusion --> ConfidenceScoring
+ConfidenceScoring --> BusinessLayer
+
+BusinessLayer --> APILayer : Validated Results
+ResultValidator --> DatabaseMatcher
+DatabaseMatcher --> ChargerDB
+ActiveLearning --> ModelUpdater
+
+APILayer --> FrontendLayer : API Responses
+FastAPIServer --> WebDashboard
+WebSocketService --> MobileAppUI
+GraphQLService --> AdminPanel
+
+' モニタリングフロー
+APILayer --> MonitoringLayer : Metrics & Logs
+BusinessLayer --> MonitoringLayer : Performance Data
+AILayer --> MonitoringLayer : Model Metrics
+
+' インフラ関係
+InfraLayer --> APILayer : Infrastructure Support
+Kubernetes --> FastAPIServer
+Docker --> AILayer
+NGINX --> APIGateway
+
+' キャッシュフロー
+RedisCache <--> APILayer : Cache Layer
+RedisCache <--> BusinessLayer : Fast Access
+
+@enduml

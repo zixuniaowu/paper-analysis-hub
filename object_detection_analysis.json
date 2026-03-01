@@ -1,0 +1,52 @@
+[
+  {
+    "id": "2503.07413",
+    "title": "REF-VLM: Triplet-Based Referring Paradigm for Unified Visual Decoding",
+    "score": 90,
+    "published": "2025-03-10",
+    "github_url": "https://github.com/MacavityT/REF-VLM",
+    "category": "multimodal",
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:24:39.880311"
+  },
+  {
+    "id": "2504.18983",
+    "title": "MediAug: Exploring Visual Augmentation in Medical Imaging",
+    "score": 89,
+    "published": "2025-04-26",
+    "github_url": "https://github.com/AIGeeksGroup/MediAug",
+    "category": "computer-vision",
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:24:39.880322"
+  },
+  {
+    "id": "2507.16782",
+    "title": "Task-Specific Zero-shot Quantization-Aware Training for Object Detection",
+    "score": 78,
+    "published": "2025-07-22",
+    "github_url": "https://github.com/DFQ-Dojo/dfq-toolkit",
+    "category": "computer-vision",
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:24:39.880324"
+  },
+  {
+    "id": "2504.11080",
+    "title": "Change State Space Models for Remote Sensing Change Detection",
+    "score": 78,
+    "published": "2025-04-15",
+    "github_url": "https://github.com/Elman295/CSSM",
+    "category": "computer-vision",
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:24:39.880327"
+  },
+  {
+    "id": "2503.07465",
+    "title": "YOLOE: Real-Time Seeing Anything",
+    "score": 77,
+    "published": "2025-03-10",
+    "github_url": "https://github.com/THU-MIG/yoloe",
+    "category": "reinforcement-learning",
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:24:39.880328"
+  }
+]

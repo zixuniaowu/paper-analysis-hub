@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高分论文技术分析总览</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container { max-width: 1600px; margin: 0 auto; }
+        .header {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        .header h1 {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+        .header .subtitle {
+            color: #666;
+            font-size: 1.2em;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-box {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s;
+        }
+        .stat-box:hover {
+            transform: translateY(-5px);
+        }
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .stat-label {
+            color: #666;
+            margin-top: 8px;
+            font-size: 0.95em;
+        }
+        .papers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(450px, 1fr));
+            gap: 25px;
+        }
+        .paper-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s, box-shadow 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        .paper-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 5px;
+            height: 100%;
+            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+        }
+        .paper-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+        .rank-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2em;
+            color: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .rank-s { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .rank-a { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .rank-b { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        .paper-title {
+            font-size: 1.4em;
+            color: #333;
+            margin-bottom: 15px;
+            font-weight: 600;
+            padding-right: 60px;
+            line-height: 1.4;
+        }
+        .paper-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+        .score-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+        }
+        .category-badge {
+            background: #e0e7ff;
+            color: #5b21b6;
+        }
+        .date-badge {
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+        .keywords {
+            margin: 15px 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .keyword-tag {
+            background: #fef3c7;
+            color: #92400e;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.85em;
+        }
+        .links {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+        .link-btn {
+            flex: 1;
+            text-align: center;
+            padding: 12px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        .github-btn {
+            background: #24292e;
+            color: white;
+        }
+        .github-btn:hover {
+            background: #667eea;
+            transform: translateY(-2px);
+        }
+        .arxiv-btn {
+            background: #b91c1c;
+            color: white;
+        }
+        .arxiv-btn:hover {
+            background: #dc2626;
+            transform: translateY(-2px);
+        }
+        .section-title {
+            background: white;
+            border-radius: 12px;
+            padding: 20px 30px;
+            margin: 30px 0 20px 0;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .section-title h2 {
+            color: #667eea;
+            font-size: 2em;
+        }
+        .footer {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-top: 40px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        .footer-link {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+        .footer-link:hover {
+            color: #764ba2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 高分论文技术分析总览</h1>
+            <div class="subtitle">High-Score Papers Technical Analysis Dashboard</div>
+            <div style="margin-top: 15px; color: #999;">2025年度 | 评分 89-97分 | 顶级AI研究</div>
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-number">10</div>
+                <div class="stat-label">分析论文数</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number">92.8</div>
+                <div class="stat-label">平均评分</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number">5</div>
+                <div class="stat-label">S级论文</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number">100%</div>
+                <div class="stat-label">代码开源率</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number">5</div>
+                <div class="stat-label">研究方向</div>
+            </div>
+        </div>
+
+        <div class="section-title">
+            <h2>⭐ S级论文 (95-100分) - 卓越研究</h2>
+        </div>
+        <div class="papers-grid">
+
+            <div class="paper-card">
+                <div class="rank-badge rank-s">S</div>
+                <div class="paper-title">GPT-ImgEval: A Comprehensive Benchmark for Diagnosing GPT4o in Image   Generation</div>
+                <div class="paper-meta">
+                    <span class="badge score-badge">97/100</span>
+                    <span class="badge category-badge">reasoning</span>
+                    <span class="badge date-badge">2025-04-03</span>
+                </div>
+                <div class="keywords"><span class="keyword-tag">基准测试</span><span class="keyword-tag">生成任务</span></div>
+                <div style="margin: 15px 0; color: #666; font-size: 0.9em;">论文ID: 2504.02782</div>
+                <div class="links">
+                    <a href="https://github.com/PicoTrex/GPT-ImgEval" target="_blank" class="link-btn github-btn">GitHub代码</a>
+                    <a href="https://arxiv.org/abs/2504.02782" target="_blank" class="link-btn arxiv-btn">ArXiv论文</a>
+                </div>
+            </div>
+
+            <div class="paper-card">
+                <div class="rank-badge rank-s">S</div>
+                <div class="paper-title">Chain-of-Model Learning for Language Model</div>
+                <div class="paper-meta">
+                    <span class="badge score-badge">95/100</span>
+                    <span class="badge category-badge">reasoning</span>
+                    <span class="badge date-badge">2025-05-17</span>
+                </div>
+                <div class="keywords"><span class="keyword-tag">自然语言处理</span></div>
+                <div style="margin: 15px 0; color: #666; font-size: 0.9em;">论文ID: 2505.11820</div>
+                <div class="links">
+                    <a href="https://github.com/microsoft/CoLM" target="_blank" class="link-btn github-btn">GitHub代码</a>
+                    <a href="https://arxiv.org/abs/2505.11820" target="_blank" class="link-btn arxiv-btn">ArXiv论文</a>
+                </div>
+            </div>
+
+            <div class="paper-card">
+                <div class="rank-badge rank-s">S</div>
+                <div class="paper-title">WebDancer: Towards Autonomous Information Seeking Agency</div>
+                <div class="paper-meta">
+                    <span class="badge score-badge">97/100</span>
+                    <span class="badge category-badge">agent-framework</span>
+                    <span class="badge date-badge">2025-05-28</span>
+                </div>
+                <div class="keywords"><span class="keyword-tag">智能体框架</span><span class="keyword-tag">推理能力</span></div>
+                <div style="margin: 15px 0; color: #666; font-size: 0.9em;">论文ID: 2505.22648</div>
+                <div class="links">
+                    <a href="https://github.com/Alibaba-NLP/WebAgent" target="_blank" class="link-btn github-btn">GitHub代码</a>
+                    <a href="https://arxiv.org/abs/2505.22648" target="_blank" class="link-btn arxiv-btn">ArXiv论文</a>
+                </div>
+            </div>
+
+            <div class="paper-card">
+                <div class="rank-badge rank-s">S</div>
+                <div class="paper-title">AgentScope 1.0: A Developer-Centric Framework for Building Agentic Applications</div>
+                <div class="paper-meta">
+                    <span class="badge score-badge">95/100</span>
+                    <span class="badge category-badge">agent-framework</span>
+                    <span class="badge date-badge">2025-08-22</span>
+                </div>
+                <div class="keywords"><span class="keyword-tag">智能体框架</span><span class="keyword-tag">大语言模型</span><span class="keyword-tag">自然语言处理</span></div>
+                <div style="margin: 15px 0; color: #666; font-size: 0.9em;">论文ID: 2508.16279v1</div>
+                <div class="links">
+                    <a href="https://github.com/modelscope/agentscope" target="_blank" class="link-btn github-btn">GitHub代码</a>
+                    <a href="https://arxiv.org/abs/2508.16279v1" target="_blank" class="link-btn arxiv-btn">ArXiv论文</a>
+                </div>
+            </div>
+
+            <div class="paper-card">
+                <div class="rank-badge rank-s">S</div>
+                <div class="paper-title">InstantCharacter: Personalize Any Characters with a Scalable Diffusion   Transformer Framework</div>
+                <div class="paper-meta">
+                    <span class="badge score-badge">95/100</span>
+                    <span class="badge category-badge">nlp</span>
+                    <span class="badge date-badge">2025-04-16</span>
+                </div>
+                <div class="keywords"><span class="keyword-tag">扩散模型</span><span class="keyword-tag">Transformer架构</span></div>
+                <div style="margin: 15px 0; color: #666; font-size: 0.9em;">论文ID: 2504.12395</div>
+                <div class="links">
+                    <a href="https://github.com/Tencent/InstantCharacter" target="_blank" class="link-btn github-btn">GitHub代码</a>
+                    <a href="https://arxiv.org/abs/2504.12395" target="_blank" class="link-btn arxiv-btn">ArXiv论文</a>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="section-title">
+            <h2>🥇 A级论文 (90-94分) - 优秀研究</h2>
+        </div>
+        <div class="papers-grid">
+
+            <div class="paper-card">
+                <div class="rank-badge rank-a">A</div>
+                <div class="paper-title">LightGen: Efficient Image Generation through Knowledge Distillation and   Direct Preference Optimization</div>
+                <div class="paper-meta">
+                    <span class="badge score-badge">92/100</span>
+                    <span class="badge category-badge">reinforcement-learning</span>
+                    <span class="badge date-badge">2025-03-11</span>
+                </div>
+                <div class="keywords"><span class="keyword-tag">生成任务</span></div>
+                <div style="margin: 15px 0; color: #666; font-size: 0.9em;">论文ID: 2503.08619</div>
+                <div class="links">
+                    <a href="https://github.com/XianfengWu01/LightGen" target="_blank" class="link-btn github-btn">GitHub代码</a>
+                    <a href="https://arxiv.org/abs/2503.08619" target="_blank" class="link-btn arxiv-btn">ArXiv论文</a>
+                </div>
+            </div>
+
+            <div class="paper-card">
+                <div class="rank-badge rank-a">A</div>
+                <div class="paper-title">The Devil behind the mask: An emergent safety vulnerability of Diffusion   LLMs</div>
+                <div class="paper-meta">
+                    <span class="badge score-badge">90/100</span>
+                    <span class="badge category-badge">reinforcement-learning</span>
+                    <span class="badge date-badge">2025-07-15</span>
+                </div>
+                <div class="keywords"><span class="keyword-tag">大语言模型</span><span class="keyword-tag">扩散模型</span><span class="keyword-tag">生成任务</span><span class="keyword-tag">自然语言处理</span></div>
+                <div style="margin: 15px 0; color: #666; font-size: 0.9em;">论文ID: 2507.11097</div>
+                <div class="links">
+                    <a href="https://github.com/ZichenWen1/DIJA" target="_blank" class="link-btn github-btn">GitHub代码</a>
+                    <a href="https://arxiv.org/abs/2507.11097" target="_blank" class="link-btn arxiv-btn">ArXiv论文</a>
+                </div>
+            </div>
+
+            <div class="paper-card">
+                <div class="rank-badge rank-a">A</div>
+                <div class="paper-title">Towards a Unified Copernicus Foundation Model for Earth Vision</div>
+                <div class="paper-meta">
+                    <span class="badge score-badge">90/100</span>
+                    <span class="badge category-badge">multimodal</span>
+                    <span class="badge date-badge">2025-03-14</span>
+                </div>
+                <div class="keywords"><span class="keyword-tag">计算机视觉</span></div>
+                <div style="margin: 15px 0; color: #666; font-size: 0.9em;">论文ID: 2503.11849</div>
+                <div class="links">
+                    <a href="https://github.com/zhu-xlab/Copernicus-FM" target="_blank" class="link-btn github-btn">GitHub代码</a>
+                    <a href="https://arxiv.org/abs/2503.11849" target="_blank" class="link-btn arxiv-btn">ArXiv论文</a>
+                </div>
+            </div>
+
+            <div class="paper-card">
+                <div class="rank-badge rank-a">A</div>
+                <div class="paper-title">Referring to Any Person</div>
+                <div class="paper-meta">
+                    <span class="badge score-badge">90/100</span>
+                    <span class="badge category-badge">multimodal</span>
+                    <span class="badge date-badge">2025-03-11</span>
+                </div>
+                <div class="keywords"><span class="keyword-tag">计算机视觉</span><span class="keyword-tag">自然语言处理</span></div>
+                <div style="margin: 15px 0; color: #666; font-size: 0.9em;">论文ID: 2503.08507</div>
+                <div class="links">
+                    <a href="https://github.com/IDEA-Research/RexSeek" target="_blank" class="link-btn github-btn">GitHub代码</a>
+                    <a href="https://arxiv.org/abs/2503.08507" target="_blank" class="link-btn arxiv-btn">ArXiv论文</a>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="section-title">
+            <h2>🥈 B级论文 (85-89分) - 良好研究</h2>
+        </div>
+        <div class="papers-grid">
+
+            <div class="paper-card">
+                <div class="rank-badge rank-b">B</div>
+                <div class="paper-title">Go to Zero: Towards Zero-shot Motion Generation with Million-scale Data</div>
+                <div class="paper-meta">
+                    <span class="badge score-badge">89/100</span>
+                    <span class="badge category-badge">nlp</span>
+                    <span class="badge date-badge">2025-07-09</span>
+                </div>
+                <div class="keywords"><span class="keyword-tag">零样本学习</span><span class="keyword-tag">生成任务</span><span class="keyword-tag">计算机视觉</span></div>
+                <div style="margin: 15px 0; color: #666; font-size: 0.9em;">论文ID: 2507.07095</div>
+                <div class="links">
+                    <a href="https://github.com/VankouF/MotionMillion-Codes" target="_blank" class="link-btn github-btn">GitHub代码</a>
+                    <a href="https://arxiv.org/abs/2507.07095" target="_blank" class="link-btn arxiv-btn">ArXiv论文</a>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="footer">
+            <h3 style="color: #667eea; margin-bottom: 15px;">📚 详细分析报告</h3>
+            <p style="color: #666; margin-bottom: 20px;">
+                查看完整的技术分析、应用建议和学习路径
+            </p>
+            <div class="footer-links">
+                <a href="high_score_papers_detailed_analysis.md" class="footer-link">📄 详细分析报告</a>
+                <a href="object_detection_papers_analysis.md" class="footer-link">🎯 目标检测专题</a>
+                <a href="paper_research_hub.html" class="footer-link">🏠 论文研究平台</a>
+                <a href="tests/test_report.html" class="footer-link">🧪 E2E测试报告</a>
+            </div>
+            <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #e5e7eb; color: #999;">
+                生成时间: 2025-10-31 | 论文研究平台 v2.0
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -42,6 +42,23 @@ papers_data.json
 *.log
 test_env/
 
+# Database files
+papers.db
+feasibility_test.db
+
+# Environment / secrets
+.env
+
+# Large directories (not suitable for git)
+downloaded_repos/
+backup/
+paper_videos/
+paper2video_test_output/
+logs/
+
+# Backup files
+*.backup
+
 # AgentScope repositories (too large)
 agentscope_project/agentscope/
 agentscope_project/agentscope-studio/

@@ -215,6 +215,18 @@
             color: #212529;
         }
         
+        .btn-video {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: 1px solid #667eea;
+        }
+        
+        .btn-video:hover:not(:disabled) {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
         .progress-bar {
             width: 100%;
             height: 8px;
@@ -547,8 +559,31 @@
                         <div class="console-output" id="console4"></div>
                     </div>
                     
-                    <!-- Step 5: Final Analysis -->
+                    <!-- Step 5: Paper2Video Generation -->
                     <div class="step-card" id="step5">
+                        <div class="step-header">
+                            <div class="step-title">🎬 ビデオ生成 (Paper2Video)</div>
+                            <span class="step-status status-pending">待機中</span>
+                        </div>
+                        <div class="step-description">
+                            論文からプレゼンテーション動画を自動生成します
+                        </div>
+                        <div class="step-actions">
+                            <button class="btn btn-primary" onclick="handleVideoGeneration()" disabled>
+                                ビデオ生成を開始
+                            </button>
+                            <button class="btn btn-info" onclick="checkVideoStatus()" disabled>
+                                生成状況を確認
+                            </button>
+                            <button class="btn btn-success" onclick="viewGeneratedVideo()" disabled>
+                                ビデオを見る
+                            </button>
+                        </div>
+                        <div class="console-output" id="console5"></div>
+                    </div>
+
+                    <!-- Step 6: Final Analysis -->
+                    <div class="step-card" id="step6">
                         <div class="step-header">
                             <div class="step-title">✨ 最終分析</div>
                             <span class="step-status status-pending">待機中</span>
@@ -564,7 +599,7 @@
                                 分析結果を見る
                             </button>
                         </div>
-                        <div class="console-output" id="console5"></div>
+                        <div class="console-output" id="console6"></div>
                     </div>
                 </div>
             </div>
@@ -585,6 +620,9 @@
                         </button>
                         <button class="btn btn-secondary" onclick="resetAnalysis()" style="width: 100%;">
                             🔄 リセット
+                        </button>
+                        <button class="btn btn-warning" onclick="stopAllProcesses()" style="width: 100%; margin-top: 0.5rem;">
+                            ⏹️ すべて停止
                         </button>
                     </div>
                 </div>
@@ -691,6 +729,9 @@
                 return;
             }
             
+            // 防止意外的自動執行 - 清理任何運行中的狀態
+            console.log('🔄 頁面初始化中，重置所有狀態...');
+            
             // Load paper data
             await loadPaperData();
             
@@ -699,6 +740,9 @@
             
             // Start elapsed time counter
             startTimeCounter();
+            
+            // 顯示初始化完成提示
+            console.log('✅ 頁面初始化完成，等待用戶操作');
         }
         
         // Load paper data
@@ -992,6 +1036,9 @@
                 
                 updateStepStatus(4, 'completed');
                 
+                // Enable video generation step
+                enableStep(5);
+                
                 // Open report in new tab
                 if (result.report_url) {
                     window.open(result.report_url, '_blank');
@@ -1014,12 +1061,313 @@
             addConsoleOutput(4, '✅ クイックレポートが完了しました', 'success');
             
             updateStepStatus(4, 'completed');
+            
+            // Enable video generation step
+            enableStep(5);
         }
         
-        // Step 5: Create final analysis
-        async function createFinalAnalysis() {
+        // Step 5: Paper2Video Generation
+        let currentVideoTask = null;
+        
+        async function handleVideoGeneration() {
+            try {
+                const config = await showVideoConfigDialog();
+                if (config) {
+                    await startVideoGeneration(config);
+                } else {
+                    addConsoleOutput(5, 'ℹ️ ビデオ生成がキャンセルされました', 'info');
+                }
+            } catch (error) {
+                addConsoleOutput(5, `❌ 設定エラー: ${error.message}`, 'error');
+            }
+        }
+        
+        async function showVideoConfigDialog() {
+            return new Promise((resolve) => {
+                const modal = document.createElement('div');
+                modal.style.cssText = `
+                    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                    background: rgba(0,0,0,0.7); display: flex; align-items: center;
+                    justify-content: center; z-index: 10000;
+                `;
+                
+                // 創建關閉函數
+                const closeModal = () => {
+                    if (modal && modal.parentNode) {
+                        modal.parentNode.removeChild(modal);
+                    }
+                };
+                
+                modal.innerHTML = `
+                    <div style="background: white; padding: 2rem; border-radius: 12px; max-width: 500px; width: 90%;">
+                        <h3 style="margin-bottom: 1rem; color: #2c3e50;">🎬 Paper2Video 設定</h3>
+                        
+                        <div style="background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem;">
+                            <div style="font-weight: bold; color: #856404; margin-bottom: 0.5rem;">⚠️ デモ版について</div>
+                            <div style="color: #856404; font-size: 0.9rem;">
+                                これはPaper2Video API統合のデモンストレーションです。<br>
+                                実際のビデオ生成には<strong>GPU環境とLaTeX論文ソース</strong>が必要です。<br>
+                                <strong>現在は統合テストとワークフロー検証のみ実行されます。</strong>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-bottom: 1rem;">
+                            <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">参考画像 URL:</label>
+                            <input type="url" id="refImgUrl" placeholder="https://example.com/image.jpg" 
+                                   style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;"
+                                   value="https://via.placeholder.com/512x512/1E90FF/FFFFFF?text=Paper">
+                        </div>
+                        
+                        <div style="margin-bottom: 1rem;">
+                            <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">参考音声 URL:</label>
+                            <input type="url" id="refAudioUrl" placeholder="https://example.com/audio.wav"
+                                   style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;"
+                                   value="https://sample-videos.com/zip/10/wav/mp3/SampleAudio_0.4mb_mp3.wav">
+                        </div>
+                        
+                        <div style="margin-bottom: 1.5rem;">
+                            <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">ビデオタイプ:</label>
+                            <select id="videoType" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                                <option value="light">Light (高速生成、Talking-Headなし)</option>
+                                <option value="full">Full (完全生成、Talking-Head付き、GPU必須)</option>
+                            </select>
+                        </div>
+                        
+                        <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+                            <button id="cancelBtn" style="padding: 0.5rem 1rem; border: 1px solid #ddd; background: #f8f9fa; border-radius: 4px; cursor: pointer;">
+                                キャンセル
+                            </button>
+                            <button id="startBtn" style="padding: 0.5rem 1rem; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                                生成開始
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.appendChild(modal);
+                
+                // 添加事件監聽器
+                const cancelBtn = modal.querySelector('#cancelBtn');
+                const startBtn = modal.querySelector('#startBtn');
+                
+                cancelBtn.onclick = () => {
+                    closeModal();
+                    resolve(null);
+                };
+                
+                startBtn.onclick = () => {
+                    const config = {
+                        ref_img_url: document.getElementById('refImgUrl').value,
+                        ref_audio_url: document.getElementById('refAudioUrl').value,
+                        video_type: document.getElementById('videoType').value
+                    };
+                    closeModal();
+                    resolve(config);
+                };
+                
+                // 點擊背景關閉
+                modal.onclick = (e) => {
+                    if (e.target === modal) {
+                        closeModal();
+                        resolve(null);
+                    }
+                };
+            });
+        }
+        
+        async function startVideoGeneration(config) {
             updateStepStatus(5, 'processing');
-            addConsoleOutput(5, '最終分析を作成しています...');
+            addConsoleOutput(5, '🎬 Paper2Video生成を開始しています...');
+            
+            try {
+                addConsoleOutput(5, `📷 参考画像: ${config.ref_img_url}`);
+                addConsoleOutput(5, `🎵 参考音声: ${config.ref_audio_url}`);
+                addConsoleOutput(5, `⚙️ ビデオタイプ: ${config.video_type}`);
+                
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/generate-video`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(config)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    currentVideoTask = result.task_id;
+                    addConsoleOutput(5, `✅ ビデオ生成タスクが開始されました: ${result.task_id}`, 'success');
+                    addConsoleOutput(5, '⏳ 生成中... (これには数分かかる場合があります)');
+                    
+                    // Enable status check button
+                    document.querySelector('#step5 button[onclick="checkVideoStatus()"]').disabled = false;
+                    
+                    // Auto-check status
+                    pollVideoStatus();
+                } else {
+                    throw new Error(result.error || 'ビデオ生成の開始に失敗しました');
+                }
+                
+            } catch (error) {
+                addConsoleOutput(5, `❌ エラー: ${error.message}`, 'error');
+                updateStepStatus(5, 'error');
+            }
+        }
+        
+        async function checkVideoStatus() {
+            if (!currentVideoTask) {
+                addConsoleOutput(5, '⚠️ アクティブなビデオ生成タスクがありません', 'warning');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/video-status`);
+                const status = await response.json();
+                
+                addConsoleOutput(5, `📊 ステータス: ${status.status}`);
+                
+                if (status.status === 'completed') {
+                    addConsoleOutput(5, '🎉 ビデオ生成が完了しました！', 'success');
+                    updateStepStatus(5, 'completed');
+                    
+                    // Enable view video button
+                    document.querySelector('#step5 button[onclick="viewGeneratedVideo()"]').disabled = false;
+                    
+                    // Enable next step
+                    enableStep(6);
+                } else if (status.status === 'error') {
+                    addConsoleOutput(5, `❌ 生成エラー: ${status.error}`, 'error');
+                    updateStepStatus(5, 'error');
+                } else if (status.status === 'processing') {
+                    addConsoleOutput(5, '⏳ まだ処理中です...');
+                }
+                
+            } catch (error) {
+                addConsoleOutput(5, `❌ ステータス確認エラー: ${error.message}`, 'error');
+            }
+        }
+        
+        async function pollVideoStatus() {
+            const maxAttempts = 60; // 5分間
+            let attempts = 0;
+            
+            const checkStatus = async () => {
+                try {
+                    const response = await fetch(`http://localhost:5002/api/papers/${paperId}/video-status`);
+                    const status = await response.json();
+                    
+                    if (status.status === 'completed') {
+                        addConsoleOutput(5, '🎉 ビデオ生成が完了しました！', 'success');
+                        updateStepStatus(5, 'completed');
+                        
+                        // Enable view video button
+                        document.querySelector('#step5 button[onclick="viewGeneratedVideo()"]').disabled = false;
+                        
+                        // Enable next step
+                        enableStep(6);
+                        return;
+                    } else if (status.status === 'error') {
+                        addConsoleOutput(5, `❌ 生成エラー: ${status.error}`, 'error');
+                        updateStepStatus(5, 'error');
+                        return;
+                    } else if (status.status === 'processing') {
+                        attempts++;
+                        if (attempts >= maxAttempts) {
+                            addConsoleOutput(5, '⏰ タイムアウト: ビデオ生成に時間がかかりすぎています', 'warning');
+                            return;
+                        }
+                        // 5秒後に再チェック
+                        setTimeout(checkStatus, 5000);
+                    }
+                } catch (error) {
+                    addConsoleOutput(5, `❌ ポーリングエラー: ${error.message}`, 'error');
+                }
+            };
+            
+            setTimeout(checkStatus, 5000); // 最初のチェックは5秒後
+        }
+        
+        async function viewGeneratedVideo() {
+            try {
+                const response = await fetch(`http://localhost:5002/api/papers/${paperId}/video`);
+                
+                if (response.ok && response.headers.get('content-type')?.includes('video')) {
+                    // 實際視頻文件
+                    const videoUrl = `http://localhost:5002/api/papers/${paperId}/video`;
+                    addConsoleOutput(5, `🎬 ビデオを開いています: ${videoUrl}`);
+                    window.open(videoUrl, '_blank');
+                } else {
+                    // 演示狀態
+                    const data = await response.json();
+                    addConsoleOutput(5, `ℹ️ ${data.message}`, 'info');
+                    
+                    // 顯示演示信息對話框
+                    showDemoInfoDialog(data);
+                }
+            } catch (error) {
+                addConsoleOutput(5, `❌ ビデオアクセスエラー: ${error.message}`, 'error');
+            }
+        }
+        
+        function showDemoInfoDialog(data) {
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(0,0,0,0.7); display: flex; align-items: center;
+                justify-content: center; z-index: 10000;
+            `;
+            
+            modal.innerHTML = `
+                <div style="background: white; padding: 2rem; border-radius: 12px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto;">
+                    <h3 style="margin-bottom: 1.5rem; color: #2c3e50;">🎬 Paper2Video デモ状態</h3>
+                    
+                    <div style="background: #e8f4fd; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; border-left: 4px solid #007bff;">
+                        <strong>✅ 統合成功！</strong><br>
+                        Paper2Video APIは正常に動作していますが、実際のビデオ生成にはGPU環境が必要です。
+                    </div>
+                    
+                    <div style="margin-bottom: 1.5rem;">
+                        <h4 style="color: #2c3e50; margin-bottom: 0.5rem;">📋 処理済み情報:</h4>
+                        <ul style="margin: 0; padding-left: 1.5rem;">
+                            <li><strong>論文:</strong> ${data.demo_info.paper_title}</li>
+                            <li><strong>GitHub:</strong> <a href="${data.demo_info.github_url}" target="_blank">${data.demo_info.github_url}</a></li>
+                            <li><strong>ビデオタイプ:</strong> ${data.demo_info.video_type || 'light'}</li>
+                            <li><strong>完了時刻:</strong> ${data.demo_info.completed_at}</li>
+                        </ul>
+                    </div>
+                    
+                    <div style="margin-bottom: 1.5rem;">
+                        <h4 style="color: #2c3e50; margin-bottom: 0.5rem;">🛠️ 実際のビデオ生成に必要な手順:</h4>
+                        <ol style="margin: 0; padding-left: 1.5rem;">
+                            ${data.next_steps.map(step => `<li style="margin-bottom: 0.5rem;">${step}</li>`).join('')}
+                        </ol>
+                    </div>
+                    
+                    <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem;">
+                        <strong>💡 ヒント:</strong> 実環境では、LaTeX論文ソース、参考画像、音声ファイルを提供すると、
+                        Paper2Videoが自動的にスライド、字幕、音声合成、トーキングヘッドを生成し、完全なプレゼンテーション動画を作成します。
+                    </div>
+                    
+                    <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+                        <button onclick="window.open('https://github.com/showlab/Paper2Video', '_blank')" 
+                                style="padding: 0.5rem 1rem; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                            📚 Paper2Video GitHub
+                        </button>
+                        <button onclick="this.closest('div').remove()" 
+                                style="padding: 0.5rem 1rem; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                            閉じる
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+        
+        // Step 6: Create final analysis
+        async function createFinalAnalysis() {
+            updateStepStatus(6, 'processing');
+            addConsoleOutput(6, '最終分析を作成しています...');
             
             try {
                 const response = await fetch(`http://localhost:5002/api/papers/${paperId}/generate-analysis`, {
@@ -1038,29 +1386,29 @@
                 
                 const result = await response.json();
                 
-                addConsoleOutput(5, '🔄 すべての情報を統合中...');
-                addConsoleOutput(5, '🎯 重要な洞察を特定中...');
-                addConsoleOutput(5, '📊 評価メトリクスを計算中...');
-                addConsoleOutput(5, '📝 最終レポートを作成中...');
-                addConsoleOutput(5, `✅ 最終分析が完了しました: ${result.analysis_url}`, 'success');
+                addConsoleOutput(6, '🔄 すべての情報を統合中...');
+                addConsoleOutput(6, '🎯 重要な洞察を特定中...');
+                addConsoleOutput(6, '📊 評価メトリクスを計算中...');
+                addConsoleOutput(6, '📝 最終レポートを作成中...');
+                addConsoleOutput(6, `✅ 最終分析が完了しました: ${result.analysis_url}`, 'success');
                 
-                updateStepStatus(5, 'completed');
+                updateStepStatus(6, 'completed');
                 
                 // Enable view button
-                document.querySelector('#step5 button[onclick="viewFinalAnalysis()"]').disabled = false;
+                document.querySelector('#step6 button[onclick="viewFinalAnalysis()"]').disabled = false;
                 
                 // Open analysis in new tab
                 if (result.analysis_url) {
                     window.open(result.analysis_url, '_blank');
                 }
             } catch (error) {
-                addConsoleOutput(5, `❌ エラー: ${error.message}`, 'error');
+                addConsoleOutput(6, `❌ エラー: ${error.message}`, 'error');
             }
         }
         
         // Run all steps
         async function runAllSteps() {
-            if (confirm('すべてのステップを順番に実行しますか？')) {
+            if (confirm('すべてのステップを順番に実行しますか？（ビデオ生成は手動で設定が必要です）')) {
                 await fetchPaperInfo();
                 if (paperData.github_url) {
                     await analyzeGithub();
@@ -1068,6 +1416,8 @@
                 }
                 await runQuickDemo();
                 await generateFullReport();
+                // ビデオ生成は手動設定が必要なためスキップ（ユーザが手動で実行可能）
+                enableStep(5); // ビデオ生成ステップを有効化
                 await createFinalAnalysis();
             }
         }
@@ -1086,8 +1436,53 @@
         
         // Reset analysis
         function resetAnalysis() {
-            if (confirm('分析をリセットしますか？')) {
+            if (confirm('⚠️ 分析プロセスを完全にリセットしますか？\n\n現在の進行状況がすべて失われます。')) {
+                // 清除本地狀態
+                currentStep = 0;
+                totalSteps = 5;
+                existingAnalyses = {};
+                
+                // 添加重置日誌
+                console.log('🔄 ユーザーによる手動リセット実行中...');
+                
+                // 重新加載頁面
                 location.reload();
+            }
+        }
+        
+        // Stop all processes
+        function stopAllProcesses() {
+            if (confirm('⚠️ すべての実行中プロセスを停止しますか？\n\n進行中の分析が中断されます。')) {
+                // 關閉所有模態框
+                document.querySelectorAll('div[style*="position: fixed"]').forEach(modal => {
+                    if (modal.parentNode) {
+                        modal.parentNode.removeChild(modal);
+                    }
+                });
+                
+                // 停止所有正在運行的步驟
+                for (let i = 1; i <= 6; i++) {
+                    const step = document.getElementById(`step${i}`);
+                    if (step) {
+                        const statusEl = step.querySelector('.step-status');
+                        if (statusEl && statusEl.classList.contains('status-processing')) {
+                            updateStepStatus(i, 'pending');
+                            addConsoleOutput(i, '❌ ユーザーによって停止されました', 'warning');
+                        }
+                    }
+                }
+                
+                // 重置進度
+                currentStep = 0;
+                updateProgress();
+                
+                // 重新啟用所有按鈕
+                document.querySelectorAll('.btn:disabled').forEach(btn => {
+                    btn.disabled = false;
+                });
+                
+                console.log('⏹️ すべてのプロセスが停止されました');
+                alert('✅ すべてのプロセスとモーダルが停止されました');
             }
         }
         

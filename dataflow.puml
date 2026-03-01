@@ -1,0 +1,57 @@
+@startuml EV_Charger_DataFlow
+skinparam backgroundColor #f8f9fa
+skinparam activity {
+    BackgroundColor #ffffff
+    BorderColor #4a90e2
+    FontColor #2c3e50
+}
+
+title EV充電器識別システム - データフロー図\n(Data Flow Diagram)
+
+start
+
+:画像入力\n(Image Input);
+note right: Street View API\nUser Upload\nMobile App
+
+:画像前処理\n(Image Preprocessing);
+note right: Resolution: 640x640\nNoise Reduction\nNormalization
+
+:品質評価\n(Quality Assessment);
+if (品質OK?) then (yes)
+  :データ拡張\n(Data Augmentation);
+  note right: Rotation, Flip\nBrightness, Contrast\nWeather Effects
+else (no)
+  :品質改善処理;
+  :再評価;
+endif
+
+fork
+  :物体検出\n(Object Detection);
+  note right: YOLOv8\nmAP > 0.94\n<30ms inference
+fork again
+  :画像分類\n(Classification);
+  note right: Vision Transformer\n200 Classes\n>91% Accuracy
+fork again
+  :OCR処理\n(Text Recognition);
+  note right: PaddleOCR + TrOCR\nManufacturer/Model
+end fork
+
+:結果統合\n(Result Fusion);
+note right: Ensemble Method\nWeighted Average\nConfidence Scoring
+
+:信頼度計算\n(Confidence Calculation);
+
+if (信頼度 > 閾値?) then (yes)
+  :データベース照合\n(Database Matching);
+  :最終結果出力\n(Final Result);
+else (no)
+  :人的確認要求\n(Human Review);
+  :アクティブラーニング\n(Active Learning);
+endif
+
+:結果保存\n(Result Storage);
+:API応答\n(API Response);
+
+stop
+
+@enduml

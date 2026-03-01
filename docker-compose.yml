@@ -1,0 +1,272 @@
+# EV充電器數據收集系統 - Docker 部署配置
+version: '3.8'
+
+services:
+  # PostgreSQL 主數據庫
+  postgres:
+    image: postgres:15-alpine
+    container_name: ev-charger-postgres
+    environment:
+      POSTGRES_DB: ev_chargers
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password123
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    # 僅內部網絡訪問，不暴露端口
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis 緩存和消息隊列
+  redis:
+    image: redis:7-alpine
+    container_name: ev-charger-redis
+    command: redis-server --appendonly yes --requirepass redis123
+    volumes:
+      - redis_data:/data
+    # 僅內部網絡訪問，不暴露端口
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # MinIO 對象存儲
+  minio:
+    image: minio/minio:latest
+    container_name: ev-charger-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    volumes:
+      - minio_data:/data
+    # 僅內部網絡訪問，不暴露端口
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # 數據收集服務
+  collector:
+    build:
+      context: .
+      dockerfile: Dockerfile.collector
+    container_name: ev-charger-collector
+    environment:
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=ev_chargers
+      - DB_USER=postgres
+      - DB_PASSWORD=password123
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=redis123
+      - MINIO_ENDPOINT=http://minio:9000
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadmin123
+      - MINIO_BUCKET=ev-charger-images
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./logs:/app/logs
+      - ./collected_images:/app/collected_images
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    command: ["python", "real_google_api_collector.py", "--location", "35.6812", "139.7671", "--max-stations", "100"]
+
+  # Celery Worker (非同期處理)
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.collector
+    container_name: ev-charger-celery-worker
+    environment:
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=ev_chargers
+      - DB_USER=postgres
+      - DB_PASSWORD=password123
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=redis123
+      - CELERY_BROKER_URL=redis://:redis123@redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://:redis123@redis:6379/0
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    command: ["celery", "-A", "celery_tasks", "worker", "--loglevel=info"]
+
+  # Web API 服務
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: ev-charger-api
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=ev_chargers
+      - DB_USER=postgres
+      - DB_PASSWORD=password123
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=redis123
+      - MINIO_ENDPOINT=http://minio:9000
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadmin123
+    # 僅內部網絡訪問，通過NGINX代理
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    command: ["uvicorn", "api_server:app", "--host", "0.0.0.0", "--port", "8000"]
+
+  # 監控服務 - Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: ev-charger-prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    # 僅內部網絡訪問，不暴露端口
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+
+  # 監控服務 - Grafana
+  grafana:
+    image: grafana/grafana:latest
+    container_name: ev-charger-grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
+    # 僅內部網絡訪問，通過NGINX代理
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+
+  # 數據庫管理界面
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: ev-charger-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    # 僅內部網絡訪問，通過NGINX代理
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    depends_on:
+      - postgres
+
+  # 日誌收集 - ELK Stack (Elasticsearch)
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: ev-charger-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    # 僅內部網絡訪問，不暴露端口
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+
+  # 日誌可視化 - Kibana
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: ev-charger-kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    # 僅內部網絡訪問，通過NGINX代理
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    depends_on:
+      - elasticsearch
+
+  # NGINX 反向代理
+  nginx:
+    image: nginx:alpine
+    container_name: ev-charger-nginx
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/ssl:/etc/nginx/ssl
+      - ./static:/usr/share/nginx/html
+    ports:
+      - "80:80"  # 唯一對外端口
+    networks:
+      - ev-charger-network
+    restart: unless-stopped
+    depends_on:
+      - api
+
+# 網路配置
+networks:
+  ev-charger-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+# 持久化存儲
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  minio_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  pgadmin_data:
+    driver: local
+  elasticsearch_data:
+    driver: local

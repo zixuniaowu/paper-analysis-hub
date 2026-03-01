@@ -8,14 +8,30 @@ import os
 import requests
 import json
 from datetime import datetime
-from paper_collector import PaperCollector
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class PaperAnalyzer:
-    def __init__(self):
-        self.collector = PaperCollector('papers_data.json')
+    def __init__(self, db=None):
+        """
+        初始化分析器
+        Args:
+            db: DatabaseManager实例（可选，用于新版API）
+        """
+        self.db = db
         self.analysis_dir = 'analysis_reports'
         if not os.path.exists(self.analysis_dir):
             os.makedirs(self.analysis_dir)
+        
+        # 兼容旧版：如果没有传db，使用PaperCollector
+        if not db:
+            try:
+                from paper_collector import PaperCollector
+                self.collector = PaperCollector('papers_data.json')
+            except Exception as e:
+                logger.warning(f"无法初始化PaperCollector: {e}")
     
     def has_analysis_page(self, paper_id):
         """检查是否已存在分析页面"""
@@ -67,7 +83,7 @@ class PaperAnalyzer:
                         'repo_name': repo
                     }
         except Exception as e:
-            print(f"GitHub分析错误: {e}")
+            logger.error(f"GitHub分析错误: {e}")
         
         return None
     

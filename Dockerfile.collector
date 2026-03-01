@@ -1,0 +1,39 @@
+# EV充電器數據收集服務 Dockerfile
+FROM python:3.11-slim
+
+# 設置工作目錄
+WORKDIR /app
+
+# 安裝系統依賴
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    libpq-dev \
+    libopencv-dev \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# 複製需求文件
+COPY requirements.txt .
+
+# 安裝 Python 依賴
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 複製應用程序代碼
+COPY real_google_api_collector.py .
+COPY celery_tasks.py .
+COPY .env .
+
+# 創建日誌目錄
+RUN mkdir -p /app/logs /app/collected_images
+
+# 設置用戶權限
+RUN useradd -m appuser && chown -R appuser:appuser /app
+USER appuser
+
+# 健康檢查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD python -c "import psycopg2; psycopg2.connect(host='postgres', database='ev_chargers', user='postgres', password='password123')" || exit 1
+
+# 默認命令
+CMD ["python", "real_google_api_collector.py"]

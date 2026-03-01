@@ -1,0 +1,143 @@
+[
+  {
+    "id": "2504.02782",
+    "title": "GPT-ImgEval: A Comprehensive Benchmark for Diagnosing GPT4o in Image   Generation",
+    "score": 97,
+    "category": "reasoning",
+    "published": "2025-04-03",
+    "github_url": "https://github.com/PicoTrex/GPT-ImgEval",
+    "keywords": [
+      "基准测试",
+      "生成任务"
+    ],
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:32:49.812189"
+  },
+  {
+    "id": "2505.11820",
+    "title": "Chain-of-Model Learning for Language Model",
+    "score": 95,
+    "category": "reasoning",
+    "published": "2025-05-17",
+    "github_url": "https://github.com/microsoft/CoLM",
+    "keywords": [
+      "自然语言处理"
+    ],
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:32:49.812260"
+  },
+  {
+    "id": "2505.22648",
+    "title": "WebDancer: Towards Autonomous Information Seeking Agency",
+    "score": 97,
+    "category": "agent-framework",
+    "published": "2025-05-28",
+    "github_url": "https://github.com/Alibaba-NLP/WebAgent",
+    "keywords": [
+      "智能体框架",
+      "推理能力"
+    ],
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:32:49.812338"
+  },
+  {
+    "id": "2508.16279v1",
+    "title": "AgentScope 1.0: A Developer-Centric Framework for Building Agentic Applications",
+    "score": 95,
+    "category": "agent-framework",
+    "published": "2025-08-22",
+    "github_url": "https://github.com/modelscope/agentscope",
+    "keywords": [
+      "智能体框架",
+      "大语言模型",
+      "自然语言处理"
+    ],
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:32:49.812414"
+  },
+  {
+    "id": "2503.08619",
+    "title": "LightGen: Efficient Image Generation through Knowledge Distillation and   Direct Preference Optimization",
+    "score": 92,
+    "category": "reinforcement-learning",
+    "published": "2025-03-11",
+    "github_url": "https://github.com/XianfengWu01/LightGen",
+    "keywords": [
+      "生成任务"
+    ],
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:32:49.812459"
+  },
+  {
+    "id": "2507.11097",
+    "title": "The Devil behind the mask: An emergent safety vulnerability of Diffusion   LLMs",
+    "score": 90,
+    "category": "reinforcement-learning",
+    "published": "2025-07-15",
+    "github_url": "https://github.com/ZichenWen1/DIJA",
+    "keywords": [
+      "大语言模型",
+      "扩散模型",
+      "生成任务",
+      "自然语言处理"
+    ],
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:32:49.812601"
+  },
+  {
+    "id": "2503.11849",
+    "title": "Towards a Unified Copernicus Foundation Model for Earth Vision",
+    "score": 90,
+    "category": "multimodal",
+    "published": "2025-03-14",
+    "github_url": "https://github.com/zhu-xlab/Copernicus-FM",
+    "keywords": [
+      "计算机视觉"
+    ],
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:32:49.812710"
+  },
+  {
+    "id": "2503.08507",
+    "title": "Referring to Any Person",
+    "score": 90,
+    "category": "multimodal",
+    "published": "2025-03-11",
+    "github_url": "https://github.com/IDEA-Research/RexSeek",
+    "keywords": [
+      "计算机视觉",
+      "自然语言处理"
+    ],
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:32:49.812829"
+  },
+  {
+    "id": "2504.12395",
+    "title": "InstantCharacter: Personalize Any Characters with a Scalable Diffusion   Transformer Framework",
+    "score": 95,
+    "category": "nlp",
+    "published": "2025-04-16",
+    "github_url": "https://github.com/Tencent/InstantCharacter",
+    "keywords": [
+      "扩散模型",
+      "Transformer架构"
+    ],
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:32:49.812923"
+  },
+  {
+    "id": "2507.07095",
+    "title": "Go to Zero: Towards Zero-shot Motion Generation with Million-scale Data",
+    "score": 89,
+    "category": "nlp",
+    "published": "2025-07-09",
+    "github_url": "https://github.com/VankouF/MotionMillion-Codes",
+    "keywords": [
+      "零样本学习",
+      "生成任务",
+      "计算机视觉"
+    ],
+    "analyzed": true,
+    "analysis_date": "2025-10-31T23:32:49.813000"
+  }
+]
