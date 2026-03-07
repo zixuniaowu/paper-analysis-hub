@@ -68,4 +68,4 @@ node_modules/
 
 # Temporary files
 *.tmp
-*.temp
+*.tempanalysis_reports/
