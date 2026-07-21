@@ -14,15 +14,34 @@ import feedparser
 import time
 
 class PaperCollector:
-    """论文收集器"""
-    
-    def __init__(self, data_file='papers_data.json'):
+    """论文收集器（采集+评分；持久化由 DatabaseManager / API 负责）"""
+
+    # 最新 AI 情报主航道
+    CORE_CATEGORIES = [
+        'agent-framework',
+        'reasoning',
+        'multimodal',
+        'reinforcement-learning',
+        'speech-audio',
+        'nlp',
+        'retrieval',
+    ]
+
+    def __init__(self, data_file: Optional[str] = None):
+        """
+        Args:
+            data_file: 可选的遗留 JSON 路径。默认 None，不再读写 JSON。
+        """
         self.data_file = data_file
-        self.papers = self.load_papers()
-        
+        self.papers = self.load_papers() if data_file else {
+            'papers': [],
+            'stats': {},
+            'last_updated': None
+        }
+
     def load_papers(self) -> Dict:
-        """加载现有论文数据"""
-        if os.path.exists(self.data_file):
+        """加载遗留 JSON（仅兼容旧脚本）"""
+        if self.data_file and os.path.exists(self.data_file):
             with open(self.data_file, 'r', encoding='utf-8') as f:
                 return json.load(f)
         return {
@@ -38,36 +57,41 @@ class PaperCollector:
             },
             'last_updated': None
         }
-    
+
     def save_papers(self):
-        """保存论文数据"""
+        """保存遗留 JSON（仅当显式指定 data_file 时）"""
+        if not self.data_file:
+            return
         self.papers['last_updated'] = datetime.now().isoformat()
         with open(self.data_file, 'w', encoding='utf-8') as f:
             json.dump(self.papers, f, ensure_ascii=False, indent=2)
-            
+
     def search_arxiv(self, query: str, max_results: int = 10) -> List[Dict]:
-        """从arXiv搜索论文"""
+        """从arXiv搜索论文，并即时打分"""
         base_url = 'http://export.arxiv.org/api/query?'
         params = {
             'search_query': query,
             'start': 0,
             'max_results': max_results,
-            'sortBy': 'lastUpdatedDate',
+            'sortBy': 'submittedDate',
             'sortOrder': 'descending'
         }
-        
+
         url = base_url + '&'.join([f'{k}={v}' for k, v in params.items()])
-        response = requests.get(url)
-        
+        try:
+            response = requests.get(url, timeout=30)
+        except requests.RequestException as e:
+            print(f"Error fetching from arXiv: {e}")
+            return []
+
         if response.status_code != 200:
             print(f"Error fetching from arXiv: {response.status_code}")
             return []
-        
+
         feed = feedparser.parse(response.text)
         papers = []
-        
+
         for entry in feed.entries:
-            # 提取论文信息
             paper = {
                 'id': entry.id.split('/')[-1],
                 'title': entry.title.replace('\n', ' ').strip(),
@@ -78,25 +102,24 @@ class PaperCollector:
                 'arxiv_url': entry.id,
                 'pdf_url': entry.id.replace('abs', 'pdf') + '.pdf',
                 'categories': [tag.term for tag in entry.tags],
-                'status': 'todo',  # 默认状态
+                'status': 'todo',
                 'github_url': None,
                 'has_github': False,
                 'notes': '',
                 'collected_at': datetime.now().isoformat(),
-                'favorited': False
+                'favorited': False,
+                'score': 0,
             }
-            
-            # 尝试从摘要中提取GitHub链接
-            github_pattern = r'https?://github\.com/[\w-]+/[\w-]+'
+
+            github_pattern = r'https?://github\.com/[\w.-]+/[\w.-]+'
             github_matches = re.findall(github_pattern, entry.summary)
             if github_matches:
-                paper['github_url'] = github_matches[0]
+                # 去掉摘要里常见的尾随标点（.,);] 等）
+                paper['github_url'] = github_matches[0].rstrip('.,);]>\'"`')
                 paper['has_github'] = True
-            else:
-                paper['has_github'] = False
-                
+
             papers.append(paper)
-            
+
         return papers
     
     def search_papers_with_code(self, query: str) -> List[Dict]:
@@ -131,69 +154,87 @@ class PaperCollector:
             print(f"Error fetching from Papers With Code: {e}")
             return []
     
-    def collect_papers_by_category(self, categories: List[str], days_back: int = 7, max_results_per_category: int = 50):
-        """按类别收集最近的论文"""
+    def _dedupe_papers(self, papers: List[Dict]) -> List[Dict]:
+        """按 arXiv id 去重，保留先出现的（通常更新）"""
+        seen = set()
+        unique = []
+        for paper in papers:
+            pid = paper.get('id')
+            if not pid or pid in seen:
+                continue
+            seen.add(pid)
+            unique.append(paper)
+        return unique
+
+    def _score_and_tag(self, papers: List[Dict], category: str) -> List[Dict]:
+        for paper in papers:
+            paper['primary_category'] = category
+            paper['score'] = self.calculate_paper_score(paper)
+        return papers
+
+    def collect_papers_by_category(self, categories: List[str], days_back: int = 7,
+                                   max_results_per_category: int = 50):
+        """按类别收集最近 N 天的论文（带日期过滤 + 即时打分）"""
         collected_papers = []
-        
-        # 扩展的类别查询，包含更全面的关键词
-        category_queries = {
-            'agent-framework': 'cat:cs.AI AND (agent OR "multi-agent" OR "agent framework" OR "autonomous agent" OR "llm agent")',
-            'speech-audio': 'cat:cs.SD AND (TTS OR "speech synthesis" OR "voice cloning" OR ASR OR "speech recognition" OR "audio processing")',
-            'reasoning': 'cat:cs.AI AND (reasoning OR "chain of thought" OR CoT OR "logical reasoning" OR "causal reasoning")',
-            'multimodal': 'cat:cs.CV AND (multimodal OR "vision language" OR VLM OR "cross-modal" OR "multi-modal")',
-            'reinforcement-learning': 'cat:cs.LG AND ("reinforcement learning" OR RL OR PPO OR DQN OR TRPO OR SAC)',
-            'nlp': 'cat:cs.CL AND ("natural language processing" OR NLP OR "language model" OR LLM)',
-            'computer-vision': 'cat:cs.CV AND ("computer vision" OR "image processing" OR "object detection" OR "image generation")',
-            'machine-learning': 'cat:cs.LG AND ("machine learning" OR "deep learning" OR "neural network" OR "transformer")',
-            'robotics': 'cat:cs.RO AND (robotics OR "robotic manipulation" OR "mobile robot" OR "robot learning")',
-            'graph-ml': 'cat:cs.LG AND ("graph neural network" OR GNN OR "graph learning" OR "knowledge graph")',
-            'retrieval': 'cat:cs.IR AND (RAG OR "retrieval augmented" OR "information retrieval" OR "search")'
-        }
-        
+        category_queries = self.get_category_queries()
+        end_date = datetime.utcnow()
+        start_date = end_date - timedelta(days=days_back)
+        start_s = start_date.strftime('%Y%m%d')
+        end_s = end_date.strftime('%Y%m%d')
+
         for category in categories:
-            if category in category_queries:
-                print(f"Collecting papers for category: {category} (max {max_results_per_category} papers)")
-                papers = self.search_arxiv(category_queries[category], max_results=max_results_per_category)
-                
-                for paper in papers:
-                    paper['primary_category'] = category
-                    
-                collected_papers.extend(papers)
-                print(f"  -> Found {len(papers)} papers for {category}")
-                time.sleep(3)  # 避免请求过快
-                
-        return collected_papers
-    
-    def collect_papers_by_date_range(self, start_date: str, end_date: str = None, categories: List[str] = None):
+            if category not in category_queries:
+                print(f"Unknown category: {category}, skip")
+                continue
+
+            print(f"Collecting {category} (last {days_back}d, max {max_results_per_category})")
+            date_query = f"submittedDate:[{start_s}0000 TO {end_s}2359]"
+            full_query = f"{category_queries[category]} AND {date_query}"
+            papers = self.search_arxiv(full_query, max_results=max_results_per_category)
+            papers = self._score_and_tag(papers, category)
+            collected_papers.extend(papers)
+            print(f"  -> Found {len(papers)} papers for {category}")
+            time.sleep(3)
+
+        return self._dedupe_papers(collected_papers)
+
+    def collect_latest(self, days_back: int = 30, max_results_per_category: int = 80,
+                       categories: Optional[List[str]] = None) -> List[Dict]:
+        """收集核心 AI 主题的最新论文（默认近 30 天）"""
+        cats = categories or self.CORE_CATEGORIES
+        return self.collect_papers_by_category(
+            cats, days_back=days_back, max_results_per_category=max_results_per_category
+        )
+
+    def collect_papers_by_date_range(self, start_date: str, end_date: str = None,
+                                     categories: List[str] = None,
+                                     max_results_per_category: int = 100):
         """按日期范围收集论文"""
         if end_date is None:
             end_date = datetime.now().strftime('%Y-%m-%d')
-        
+
         if categories is None:
-            categories = list(self.get_all_categories().keys())
-        
+            categories = self.CORE_CATEGORIES
+
         print(f"Collecting papers from {start_date} to {end_date}")
         collected_papers = []
-        
-        # 为每个类别构建带日期过滤的查询
+        category_queries = self.get_category_queries()
+        start_s = start_date.replace('-', '')
+        end_s = end_date.replace('-', '')
+
         for category in categories:
-            category_queries = self.get_category_queries()
-            if category in category_queries:
-                # arXiv的日期格式查询
-                date_query = f"submittedDate:[{start_date.replace('-', '')}* TO {end_date.replace('-', '')}*]"
-                full_query = f"{category_queries[category]} AND {date_query}"
-                
-                print(f"Searching {category}: {full_query[:100]}...")
-                papers = self.search_arxiv(full_query, max_results=100)
-                
-                for paper in papers:
-                    paper['primary_category'] = category
-                
-                collected_papers.extend(papers)
-                print(f"  -> Found {len(papers)} papers for {category}")
-                time.sleep(3)
-        
-        return collected_papers
+            if category not in category_queries:
+                continue
+            date_query = f"submittedDate:[{start_s}0000 TO {end_s}2359]"
+            full_query = f"{category_queries[category]} AND {date_query}"
+            print(f"Searching {category}: {full_query[:100]}...")
+            papers = self.search_arxiv(full_query, max_results=max_results_per_category)
+            papers = self._score_and_tag(papers, category)
+            collected_papers.extend(papers)
+            print(f"  -> Found {len(papers)} papers for {category}")
+            time.sleep(3)
+
+        return self._dedupe_papers(collected_papers)
     
     def get_all_categories(self):
         """获取所有支持的类别"""
@@ -487,22 +528,25 @@ class PaperCollector:
         else:
             score += 3
             
-        # 时效性 (5分) - 根据发布时间判断
+        # 时效性 (5分) - 根据发布时间判断（相对当前年）
         published = paper.get('published', '')
         if published:
             try:
                 pub_year = int(published[:4])
-                if pub_year >= 2025:
-                    score += 5  # 最新研究
-                elif pub_year >= 2024:
-                    score += 4  # 较新研究
+                current_year = datetime.utcnow().year
+                if pub_year >= current_year:
+                    score += 5  # 当年/更新
+                elif pub_year >= current_year - 1:
+                    score += 4  # 上一年
+                elif pub_year >= current_year - 2:
+                    score += 3
                 else:
-                    score += 2  # 较旧研究
-            except:
+                    score += 2
+            except Exception:
                 score += 3
         else:
             score += 3
-            
+
         return score
     
     def calculate_all_scores(self):

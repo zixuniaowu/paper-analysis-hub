@@ -10,6 +10,16 @@ let totalPapers = 0;
 let currentSearchQuery = '';
 const PER_PAGE = 50;
 
+// 默认：近 30 天 × 高分（最新 AI 雷达视图）
+let currentScoreThreshold = 80;
+let currentDaysFilter = 30;      // null = 不限时间
+let currentHasGithub = false;
+let currentOrderBy = 'rank';     // Phase4: 默认综合排序；时间窗内可改 published
+let currentWeeklyPickOnly = false;
+let currentStatusFilter = null;  // null | todo | reading | completed — 走 API
+let lastFreshness = null;
+let lastCuration = null;
+
 // API base URL
 const API_BASE = window.location.port === '8080'
     ? 'http://localhost:5002'
@@ -21,10 +31,17 @@ async function loadPapersData() {
         showLoadingStatus('正在加载论文数据...');
 
         currentPage = 1;
-        await loadPapersWithScore();
+        await Promise.all([
+            loadPapersWithScore(),
+            refreshFreshnessBanner(),
+            refreshCurationBar(),
+            updateScoreStats(),
+            refreshLlmStatusBadge(),
+        ]);
 
         updateSidebarStats();
         updateStatistics();
+        updateRadarControlsUI();
     } catch (error) {
         showErrorMessage('无法加载论文数据，请检查服务器状态');
     }
@@ -46,6 +63,58 @@ function renderPapers(papers) {
         const paperCard = createPaperCard(paper);
         papersGrid.appendChild(paperCard);
     });
+}
+
+/** 规范化 arXiv 摘要页 URL（原文） */
+function paperAbsUrl(paper) {
+    if (!paper) return '#';
+    let u = (paper.arxiv_url || '').trim();
+    if (u) {
+        u = u.replace(/^http:\/\//i, 'https://');
+        // feedparser 有时给 http://arxiv.org/abs/...
+        if (/arxiv\.org/i.test(u)) return u;
+    }
+    const id = paper.id || '';
+    return id ? `https://arxiv.org/abs/${id}` : '#';
+}
+
+/** 规范化 PDF URL */
+function paperPdfUrl(paper) {
+    if (!paper) return '#';
+    let u = (paper.pdf_url || '').trim();
+    if (u) {
+        u = u.replace(/^http:\/\//i, 'https://');
+        if (/arxiv\.org/i.test(u)) {
+            // 保证可打开 pdf
+            if (!/\/pdf\//i.test(u) && /\/abs\//i.test(u)) {
+                u = u.replace(/\/abs\//i, '/pdf/') + (u.endsWith('.pdf') ? '' : '.pdf');
+            } else if (/\/pdf\//i.test(u) && !u.endsWith('.pdf')) {
+                u = u + '.pdf';
+            }
+            return u;
+        }
+    }
+    const id = paper.id || '';
+    return id ? `https://arxiv.org/pdf/${id}.pdf` : '#';
+}
+
+/** 打开原文：abs=摘要页，pdf=PDF */
+function openPaperOriginal(paperId, kind) {
+    const paper = paperDataStore[paperId] || (typeof paperData !== 'undefined' ? paperData[paperId] : null);
+    if (!paper) {
+        // 即使 store 没有，也用 id 拼 arXiv
+        const url = kind === 'pdf'
+            ? `https://arxiv.org/pdf/${paperId}.pdf`
+            : `https://arxiv.org/abs/${paperId}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+        return;
+    }
+    const url = kind === 'pdf' ? paperPdfUrl(paper) : paperAbsUrl(paper);
+    if (!url || url === '#') {
+        alert('没有可用的 arXiv 链接');
+        return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 // 创建单个论文卡片
@@ -80,6 +149,18 @@ function createPaperCard(paper) {
             <span>🎯</span>
             <span>${scoreGrade}級 (${paper.score}分)</span>
         </div>` : '';
+    const rankDisplay = (paper.rank_score != null && paper.rank_score > 0) ?
+        `<div class="meta-item" style="color:#6f42c1;font-weight:bold;">
+            <span>📶</span><span>Rank ${Number(paper.rank_score).toFixed(1)}</span>
+        </div>` : '';
+    const pickBadge = paper.is_weekly_pick ?
+        `<span class="tag" style="background:#ffc107;color:#333;">本周入选</span>` : '';
+    const notesObj = paper.structured_notes || {};
+    const hasNotes = !!(notesObj.claim || (notesObj.methods && notesObj.methods.length));
+    const notesBadge = hasNotes
+        ? `<span class="tag" style="background:#dbeafe;color:#1e40af;">有笔记</span>`
+        : '';
+    const statusVal = paper.status || 'todo';
         
     const tagsHtml = paper.tags ? paper.tags.map(tag => `<span class="tag">${tag}</span>`).join('') : 
                       paper.categories ? paper.categories.slice(0, 3).map(cat => `<span class="tag">${cat.replace('cs.', '')}</span>`).join('') : 
@@ -90,14 +171,23 @@ function createPaperCard(paper) {
     const favoriteStatus = isFavorited ? '⭐' : '☆';
     const favoriteText = isFavorited ? 'お気に入り登録済み' : 'お気に入り';
     
+    const safeGh = (paper.github_url || '').replace(/'/g, "\\'");
     const githubButton = paper.github_url ? 
-        `<button class="btn github-btn" onclick="window.open('${paper.github_url}', '_blank')">
+        `<button class="btn github-btn" onclick="window.open('${safeGh}', '_blank', 'noopener,noreferrer')">
             <span>💻</span>GitHub
         </button>` : '';
+
+    const absUrl = paperAbsUrl(paper);
+    const pdfUrl = paperPdfUrl(paper);
     
     card.innerHTML = `
         <div class="paper-header">
-            <h3 class="paper-title">${paper.title}</h3>
+            <h3 class="paper-title">
+                <a class="paper-title-link" href="${escapeHtml(absUrl)}" target="_blank" rel="noopener noreferrer"
+                   title="打开 arXiv 原文摘要页">
+                    ${escapeHtml(paper.title || '')}
+                </a>
+            </h3>
             <div class="paper-meta">
                 <div class="meta-item">
                     <span>📅</span>
@@ -110,36 +200,526 @@ function createPaperCard(paper) {
                 ${starsDisplay}
                 ${githubDisplay}
                 ${scoreDisplay}
+                ${rankDisplay}
                 <div class="meta-item">
                     <span>📄</span>
-                    <span>arXiv:${paper.id}</span>
+                    <a href="${escapeHtml(absUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit;">
+                        arXiv:${escapeHtml(paper.id || '')}
+                    </a>
                 </div>
             </div>
             <div class="paper-tags">
+                ${pickBadge}
+                ${notesBadge}
                 ${tagsHtml}
             </div>
         </div>
         <div class="paper-summary">
-            ${paper.summary}
+            ${hasNotes && notesObj.claim
+                ? `<div style="font-size:0.9rem;color:#1e3a5f;margin-bottom:0.5rem;"><strong>笔记:</strong> ${escapeHtml(String(notesObj.claim).slice(0,160))}${String(notesObj.claim).length>160?'…':''}</div>`
+                : ''}
+            ${escapeHtml((paper.summary || '').slice(0, 600))}${(paper.summary || '').length > 600 ? '…' : ''}
         </div>
         <div class="paper-actions">
+            <button class="btn btn-primary" onclick="openPaperOriginal('${paper.id}','abs')" title="arXiv 摘要页（原文入口）">
+                <span>📄</span>原文 arXiv
+            </button>
+            <button class="btn btn-secondary" onclick="openPaperOriginal('${paper.id}','pdf')" title="PDF 全文">
+                <span>📑</span>PDF
+            </button>
+            <label class="status-select-wrap" title="阅读状态">
+                <select class="status-select" data-paper-id="${paper.id}"
+                    onchange="quickSetStatus('${paper.id}', this.value)">
+                    <option value="todo" ${statusVal==='todo'?'selected':''}>📋 未读</option>
+                    <option value="reading" ${statusVal==='reading'?'selected':''}>📖 在读</option>
+                    <option value="completed" ${statusVal==='completed'?'selected':''}>✅ 完成</option>
+                </select>
+            </label>
             <button class="btn favorite-btn ${isFavorited ? 'favorited' : ''}" onclick="toggleFavorite('${paper.id}')" data-paper-id="${paper.id}">
                 <span>${favoriteStatus}</span>${favoriteText}
             </button>
-            <button class="btn btn-primary" onclick="showDetail('${paper.id}')">
-                <span>📖</span>詳細分析
+            <button class="btn ${paper.is_weekly_pick ? 'favorited' : ''}" onclick="toggleWeeklyPick('${paper.id}')" title="本周入选">
+                <span>📌</span>${paper.is_weekly_pick ? '已入选' : '本周入选'}
             </button>
-            <button class="btn btn-secondary" onclick="window.open('${paper.arxiv_url}', '_blank')">
-                <span>📚</span>論文を読む
+            <button class="btn" onclick="openStructuredNotes('${paper.id}')" title="结构化笔记">
+                <span>📝</span>笔记
+            </button>
+            <button class="btn" onclick="runL1Analyze('${paper.id}','L1')" title="L1 快评">
+                <span>⚡</span>L1分析
+            </button>
+            <button class="btn" onclick="runL1Analyze('${paper.id}','L2')" title="L2 深析">
+                <span>🔬</span>L2
+            </button>
+            <button class="btn" onclick="showDetail('${paper.id}')" title="站内分析页（不是 arXiv 原文）">
+                <span>🛠</span>站内分析
             </button>
             ${githubButton}
-            ${paper.has_github ? `<button class="btn btn-video" onclick="generatePaperVideo('${paper.id}')">
-                <span>🎬</span>ビデオ生成
-            </button>` : ''}
+            <button class="btn" onclick="setPaperFeedback('${paper.id}','useful')" title="有用（影响排序）">👍</button>
+            <button class="btn" onclick="setPaperFeedback('${paper.id}','not_useful')" title="无用（影响排序）">👎</button>
+            <button class="btn" onclick="showRelatedPapers('${paper.id}')" title="相关论文">🔗 相关</button>
         </div>
     `;
     
     return card;
+}
+
+async function quickSetStatus(paperId, status) {
+    try {
+        const res = await fetch(`${API_BASE}/api/papers/${paperId}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status })
+        });
+        if (!res.ok) throw new Error('status update failed');
+        if (paperDataStore[paperId]) paperDataStore[paperId].status = status;
+        const card = document.querySelector(`.paper-card[data-paper-id="${paperId}"]`);
+        if (card) card.setAttribute('data-status', status);
+        // 若当前正在按状态筛选且改完后不符，刷新列表
+        if (currentStatusFilter && currentStatusFilter !== status) {
+            await loadPapersWithScore();
+        }
+        await refreshCurationBar();
+        await updateStatusCounts();
+        updateStatistics();
+        updateSidebarStats();
+    } catch (e) {
+        alert('状态更新失败: ' + e.message);
+    }
+}
+
+async function toggleWeeklyPick(paperId) {
+    try {
+        const res = await fetch(`${API_BASE}/api/papers/${paperId}/weekly-pick`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'failed');
+        if (paperDataStore[paperId]) {
+            paperDataStore[paperId].is_weekly_pick = data.is_weekly_pick;
+        }
+        currentPage = 1;
+        await loadPapersWithScore();
+        await refreshCurationBar();
+    } catch (e) {
+        alert('本周入选失败: ' + e.message);
+    }
+}
+
+async function setPaperFeedback(paperId, feedback) {
+    try {
+        const res = await fetch(`${API_BASE}/api/papers/${paperId}/feedback`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ feedback })
+        });
+        if (!res.ok) throw new Error('feedback failed');
+        // 轻提示：反馈会更新类别兴趣
+        const toast = feedback === 'useful' ? '已标记有用，将提高该类别权重' : '已标记无用，将降低该类别权重';
+        console.log(toast);
+        await loadPapersWithScore();
+        await refreshInterestBadge();
+    } catch (e) {
+        console.error(e);
+        alert('反馈失败');
+    }
+}
+
+async function showRelatedPapers(paperId) {
+    try {
+        const res = await fetch(`${API_BASE}/api/papers/${paperId}/related?limit=8`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'failed');
+        const list = data.related || [];
+        const paper = paperDataStore[paperId] || {};
+        const body = list.length
+            ? `<ul style="list-style:none;padding:0;margin:0;">${list.map(p => `
+                <li style="padding:0.65rem 0;border-bottom:1px solid #e2e8f0;">
+                  <div style="font-weight:600;color:#1e293b;">${escapeHtml(p.title || '')}</div>
+                  <div style="font-size:0.8rem;color:#64748b;margin-top:0.25rem;">
+                    ${escapeHtml(p.primary_category || '')} · score ${p.score ?? '—'} · rank ${p.rank_score ?? '—'}
+                    · 相关度 ${(p.related_score != null ? Number(p.related_score).toFixed(2) : '—')}
+                    ${p.has_github ? ' · 有代码' : ''}
+                  </div>
+                  <div style="margin-top:0.35rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
+                    <button type="button" class="btn" style="font-size:0.8rem;padding:0.25rem 0.5rem;"
+                      onclick="closeAnalysisModal();loadAndHighlight('${p.id}')">在列表中打开</button>
+                    <a class="btn" style="font-size:0.8rem;padding:0.25rem 0.5rem;text-decoration:none;"
+                      href="${p.arxiv_url || '#'}" target="_blank">arXiv</a>
+                    <button type="button" class="btn" style="font-size:0.8rem;padding:0.25rem 0.5rem;"
+                      onclick="toggleWeeklyPick('${p.id}')">本周入选</button>
+                  </div>
+                </li>`).join('')}</ul>`
+            : '<p>暂无相关推荐</p>';
+        const modal = document.getElementById('analysisModal');
+        document.getElementById('analysisModalHeading').textContent = '相关论文';
+        document.getElementById('analysisModalMeta').textContent =
+            (paper.title || paperId) + ` · 共 ${list.length} 篇`;
+        document.getElementById('analysisModalBody').innerHTML = body;
+        const openNotes = document.getElementById('analysisOpenNotesBtn');
+        if (openNotes) openNotes.style.display = 'none';
+        modal.hidden = false;
+    } catch (e) {
+        alert('相关推荐失败: ' + e.message);
+    }
+}
+
+async function loadAndHighlight(paperId) {
+    currentWeeklyPickOnly = false;
+    currentDaysFilter = null;
+    currentScoreThreshold = 0;
+    currentSearchQuery = paperId.replace(/v\d+$/i, '');
+    const input = document.getElementById('searchInput');
+    if (input) input.value = currentSearchQuery;
+    currentPage = 1;
+    currentOrderBy = 'rank';
+    await loadPapersWithScore();
+    const card = document.querySelector(`.paper-card[data-paper-id="${paperId}"]`)
+        || document.querySelector(`.paper-card[data-paper-id^="${paperId.replace(/v\d+$/i,'')}"]`);
+    if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.style.outline = '3px solid #667eea';
+        setTimeout(() => { card.style.outline = ''; }, 2500);
+    }
+}
+
+async function refreshInterestBadge() {
+    try {
+        const res = await fetch(`${API_BASE}/api/interest`);
+        const p = await res.json();
+        const el = document.getElementById('interestBadge');
+        if (!el) return;
+        const w = p.category_weights || {};
+        const keys = Object.keys(w);
+        if (!keys.length) {
+            el.textContent = '兴趣: 尚未学习（多点👍👎）';
+            el.title = p.hint || '';
+            return;
+        }
+        const top = keys.sort((a, b) => (w[b] || 0) - (w[a] || 0)).slice(0, 3)
+            .map(k => `${k}:${Number(w[k]).toFixed(1)}`).join(' ');
+        el.textContent = `兴趣权重: ${top}`;
+        el.title = JSON.stringify(w);
+    } catch (_) {}
+}
+
+async function rebuildInterestAndRanks() {
+    try {
+        const res = await fetch(`${API_BASE}/api/interest`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ recompute_ranks: true })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'failed');
+        alert(`兴趣权重已更新，重算 rank ${data.ranks_updated} 篇`);
+        await refreshInterestBadge();
+        await loadPapersWithScore();
+    } catch (e) {
+        alert('失败: ' + e.message);
+    }
+}
+
+async function runMaintenanceCleanup() {
+    try {
+        const g = await fetch(`${API_BASE}/api/maintenance/cleanup-github`, { method: 'POST' }).then(r => r.json());
+        const m = await fetch(`${API_BASE}/api/maintenance/merge-versions`, { method: 'POST' }).then(r => r.json());
+        alert(`维护完成：GitHub清洗 ${g.updated || 0}；合并版本组 ${m.groups_merged || 0}，删除重复 ${m.rows_removed || 0}`);
+        await loadPapersWithScore();
+        await updateStatistics();
+    } catch (e) {
+        alert('维护失败: ' + e.message);
+    }
+}
+
+let _analysisContext = { paperId: null, analysis: null };
+
+function _listify(v) {
+    if (Array.isArray(v)) return v;
+    if (!v) return [];
+    return String(v).split(/[\n,;；]/).map(s => s.trim()).filter(Boolean);
+}
+
+async function runL1Analyze(paperId, level) {
+    level = level || 'L1';
+    try {
+        const res = await fetch(`${API_BASE}/api/papers/${paperId}/analyze`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ level, apply_to_notes: true })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'analyze failed');
+        const a = data.analysis || {};
+        if (paperDataStore[paperId]) {
+            paperDataStore[paperId].structured_notes = {
+                claim: a.claim,
+                methods: a.methods || [],
+                evidence: Array.isArray(a.evidence) ? a.evidence.join('; ') : (a.evidence || ''),
+                relevance: a.relevance,
+                action: a.action,
+                summary_zh: a.summary_zh,
+                from_analysis: level,
+            };
+        }
+        showAnalysisModal(paperId, a, data.llm_status);
+        await refreshCurationBar();
+    } catch (e) {
+        alert('分析失败: ' + e.message);
+    }
+}
+
+function showAnalysisModal(paperId, analysis, llmStatus) {
+    _analysisContext = { paperId, analysis };
+    const paper = paperDataStore[paperId] || {};
+    const modal = document.getElementById('analysisModal');
+    if (!modal) {
+        alert((analysis.claim || '') + '\n' + (analysis.summary_zh || ''));
+        return;
+    }
+    const src = analysis.source || 'rule';
+    const heading = document.getElementById('analysisModalHeading');
+    if (heading) heading.textContent = `${analysis.level || 'L1'} 分析 · ${paper.title || paperId}`;
+    const meta = document.getElementById('analysisModalMeta');
+    if (meta) {
+        const llmHint = llmStatus
+            ? (llmStatus.llm_available
+                ? `LLM: ${llmStatus.provider}/${llmStatus.model}`
+                : '未配置 XAI_API_KEY（当前可能为规则分析）')
+            : '';
+        meta.innerHTML = `<span class="badge-src ${src}">${src === 'llm' ? 'LLM' : '规则增强'}</span>
+            ${analysis.model ? ' · ' + analysis.model : ''}
+            · 相关 ${analysis.relevance || '—'} · 建议 ${analysis.action || '—'}
+            <br>${llmHint}`;
+    }
+    const body = document.getElementById('analysisModalBody');
+    const methods = _listify(analysis.methods).map(m => `<li>${escapeHtml(m)}</li>`).join('');
+    const evidence = _listify(analysis.evidence).map(m => `<li>${escapeHtml(m)}</li>`).join('');
+    const limits = _listify(analysis.limitations).map(m => `<li>${escapeHtml(m)}</li>`).join('');
+    const deep = _listify(analysis.deep_notes).map(m => `<li>${escapeHtml(m)}</li>`).join('');
+    const impl = _listify(analysis.implementation_hints).map(m => `<li>${escapeHtml(m)}</li>`).join('');
+    body.innerHTML = `
+        <p><strong>Claim</strong><br>${escapeHtml(analysis.claim || '—')}</p>
+        <h3>问题</h3><p>${escapeHtml(analysis.problem || '—')}</p>
+        <h3>方法</h3><ul>${methods || '<li>—</li>'}</ul>
+        <h3>证据</h3><ul>${evidence || '<li>—</li>'}</ul>
+        <h3>局限</h3><ul>${limits || '<li>—</li>'}</ul>
+        ${deep ? `<h3>深读要点</h3><ul>${deep}</ul>` : ''}
+        ${impl ? `<h3>实现提示</h3><ul>${impl}</ul>` : ''}
+        <h3>中文短摘</h3><p>${escapeHtml(analysis.summary_zh || '—')}</p>
+        ${analysis.quality_note ? `<p style="color:#92400e;font-size:0.85rem;">${escapeHtml(analysis.quality_note)}</p>` : ''}
+        ${analysis.llm_error ? `<p style="color:#b91c1c;font-size:0.85rem;">LLM 错误: ${escapeHtml(analysis.llm_error)}</p>` : ''}
+        <p style="color:#64748b;font-size:0.8rem;">已自动写入结构化笔记（可再点「编辑笔记」微调）</p>
+    `;
+    modal.hidden = false;
+}
+
+function closeAnalysisModal() {
+    const modal = document.getElementById('analysisModal');
+    if (modal) modal.hidden = true;
+    const openNotes = document.getElementById('analysisOpenNotesBtn');
+    if (openNotes) openNotes.style.display = '';
+}
+
+function openNotesFromAnalysis() {
+    closeAnalysisModal();
+    if (_analysisContext.paperId) openStructuredNotes(_analysisContext.paperId);
+}
+
+function escapeHtml(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+async function openStructuredNotes(paperId) {
+    const paper = paperDataStore[paperId] || {};
+    let existing = paper.structured_notes || {};
+    try {
+        const res = await fetch(`${API_BASE}/api/papers/${paperId}/structured-notes`);
+        if (res.ok) {
+            const d = await res.json();
+            existing = d.structured_notes || existing;
+        }
+    } catch (_) {}
+
+    const modal = document.getElementById('notesModal');
+    if (!modal) {
+        alert('笔记弹窗未加载');
+        return;
+    }
+    document.getElementById('notesPaperId').value = paperId;
+    document.getElementById('notesModalTitle').textContent = paper.title || paperId;
+    document.getElementById('notesClaim').value = existing.claim || '';
+    document.getElementById('notesMethods').value = Array.isArray(existing.methods)
+        ? existing.methods.join('\n')
+        : (existing.methods || '');
+    document.getElementById('notesEvidence').value = existing.evidence || '';
+    document.getElementById('notesRelevance').value = existing.relevance || 'medium';
+    document.getElementById('notesAction').value = existing.action || 'skim';
+    document.getElementById('notesSummaryZh').value = existing.summary_zh || '';
+    modal.hidden = false;
+    document.getElementById('notesClaim').focus();
+}
+
+function closeNotesModal() {
+    const modal = document.getElementById('notesModal');
+    if (modal) modal.hidden = true;
+}
+
+async function fillNotesFromL1() {
+    const paperId = document.getElementById('notesPaperId').value;
+    if (!paperId) return;
+    const btn = document.getElementById('notesFromL1Btn');
+    if (btn) { btn.disabled = true; btn.textContent = '分析中…'; }
+    try {
+        const res = await fetch(`${API_BASE}/api/papers/${paperId}/analyze`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ level: 'L1', apply_to_notes: false })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'failed');
+        const a = data.analysis || {};
+        document.getElementById('notesClaim').value = a.claim || '';
+        document.getElementById('notesMethods').value = _listify(a.methods).join('\n');
+        document.getElementById('notesEvidence').value = _listify(a.evidence).join('\n');
+        document.getElementById('notesRelevance').value = a.relevance || 'medium';
+        document.getElementById('notesAction').value = a.action || 'skim';
+        document.getElementById('notesSummaryZh').value = a.summary_zh || '';
+    } catch (e) {
+        alert('L1 填充失败: ' + e.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '用 L1 分析填充'; }
+    }
+}
+
+async function submitNotesForm(ev) {
+    ev.preventDefault();
+    const paperId = document.getElementById('notesPaperId').value;
+    const methodsRaw = document.getElementById('notesMethods').value || '';
+    const payload = {
+        claim: document.getElementById('notesClaim').value.trim(),
+        methods: methodsRaw.split(/\n/).map(s => s.trim()).filter(Boolean),
+        evidence: document.getElementById('notesEvidence').value.trim(),
+        relevance: document.getElementById('notesRelevance').value,
+        action: document.getElementById('notesAction').value,
+        summary_zh: document.getElementById('notesSummaryZh').value.trim(),
+    };
+    const res = await fetch(`${API_BASE}/api/papers/${paperId}/structured-notes`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+        alert('保存失败');
+        return;
+    }
+    if (paperDataStore[paperId]) paperDataStore[paperId].structured_notes = payload;
+    closeNotesModal();
+    await refreshCurationBar();
+}
+
+async function batchAnalyzeWeeklyPicks() {
+    try {
+        const res = await fetch(`${API_BASE}/api/batch/analyze`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: 'weekly_picks', level: 'L1', limit: 15, apply_to_notes: true })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'batch failed');
+        const src = data.llm_status && data.llm_status.llm_available ? 'LLM' : '规则';
+        alert(`已分析本周入选 ${data.count} 篇（引擎: ${src}）`);
+        await refreshCurationBar();
+        if (currentWeeklyPickOnly) await loadPapersWithScore();
+    } catch (e) {
+        alert('批量分析失败: ' + e.message);
+    }
+}
+
+async function refreshLlmStatusBadge() {
+    try {
+        const res = await fetch(`${API_BASE}/api/llm/status`);
+        const s = await res.json();
+        const el = document.getElementById('llmStatusBadge');
+        if (!el) return;
+        if (s.llm_available) {
+            el.textContent = `LLM: ${s.provider}/${s.model}`;
+            el.style.background = '#d1fae5';
+            el.style.color = '#065f46';
+        } else {
+            el.textContent = '分析: 规则增强（未配置 XAI_API_KEY）';
+            el.style.background = '#fef3c7';
+            el.style.color = '#92400e';
+            el.title = s.hint || '';
+        }
+    } catch (_) {}
+}
+
+async function showWeeklyPicksView() {
+    currentWeeklyPickOnly = true;
+    currentDaysFilter = null;
+    currentScoreThreshold = 0;
+    currentOrderBy = 'rank';
+    currentPage = 1;
+    await loadPapersWithScore();
+    updateRadarControlsUI();
+}
+
+async function showSuggestedCandidates() {
+    try {
+        const res = await fetch(`${API_BASE}/api/curation/suggest?limit=10`);
+        const data = await res.json();
+        const list = data.candidates || [];
+        if (!list.length) {
+            alert('暂无候选');
+            return;
+        }
+        const grid = document.getElementById('papersGrid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        list.forEach(p => {
+            paperDataStore[p.id] = p;
+            grid.appendChild(createPaperCard(p));
+        });
+        const sub = document.getElementById('radarSubtitle');
+        if (sub) sub.textContent = `本周候选推荐 · ${data.week || ''} · ${list.length} 篇`;
+    } catch (e) {
+        alert('加载候选失败: ' + e.message);
+    }
+}
+
+async function refreshCurationBar() {
+    try {
+        const res = await fetch(`${API_BASE}/api/curation/stats`);
+        lastCuration = await res.json();
+        const el = document.getElementById('curationBar');
+        if (!el || !lastCuration) return;
+        el.innerHTML = `
+            <span>📅 周次 <strong>${lastCuration.iso_week || '—'}</strong></span>
+            <span>📌 本周入选 <strong>${lastCuration.weekly_picks_this_week || 0}</strong>
+                / 累计 ${lastCuration.weekly_picks_total || 0}</span>
+            <span>📖 在读 <strong>${lastCuration.reading || 0}</strong></span>
+            <span>✅ 完成 <strong>${lastCuration.completed || 0}</strong></span>
+            <span>📝 有笔记 <strong>${lastCuration.with_notes || 0}</strong></span>
+            <span>🔬 分析数 <strong>${lastCuration.analyses || 0}</strong></span>
+            <span id="llmStatusBadge" style="padding:0.2rem 0.55rem;border-radius:999px;font-size:0.8rem;font-weight:600;">…</span>
+            <span id="interestBadge" style="padding:0.2rem 0.55rem;border-radius:999px;font-size:0.8rem;font-weight:600;background:#ede9fe;color:#5b21b6;">兴趣: …</span>
+            <button type="button" class="btn" style="padding:0.35rem 0.7rem;font-size:0.85rem;"
+                onclick="batchAnalyzeWeeklyPicks()">批量 L1 本周入选</button>
+            <button type="button" class="btn" style="padding:0.35rem 0.7rem;font-size:0.85rem;"
+                onclick="rebuildInterestAndRanks()">重算兴趣排序</button>
+            <button type="button" class="btn" style="padding:0.35rem 0.7rem;font-size:0.85rem;"
+                onclick="runMaintenanceCleanup()" title="清洗 GitHub 链接 + 合并版本重复">数据维护</button>
+            <a href="${API_BASE}/api/digest/weekly" target="_blank" style="color:#007bff;font-weight:600;">导出周报</a>
+        `;
+        refreshLlmStatusBadge();
+        refreshInterestBadge();
+    } catch (_) {}
 }
 
 // 更新统计信息
@@ -418,10 +998,20 @@ function setupEventListeners() {
         });
     });
 
-    // 搜索功能
+    // 搜索功能（防抖 300ms，减少 API 压力）
+    let _searchTimer = null;
     document.getElementById('searchInput').addEventListener('input', function() {
         const query = this.value.toLowerCase();
-        searchPapers(query);
+        clearTimeout(_searchTimer);
+        _searchTimer = setTimeout(() => searchPapers(query), 300);
+    });
+
+    // ESC 关闭弹窗
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            closeNotesModal();
+            closeAnalysisModal();
+        }
     });
 
     // 返回頂部按鈕
@@ -472,71 +1062,29 @@ function highlightCategory(element) {
 }
 
 async function filterByCategory(category) {
-    currentCategory = category;
-    
-    const papersGrid = document.getElementById('papersGrid');
-    if (!papersGrid) return;
-    
-    // 清除之前的"无结果"提示
-    const existingNoResult = papersGrid.querySelector('.no-result-message');
-    if (existingNoResult) {
-        existingNoResult.remove();
+    /**
+     * 侧栏类别数字 = 全库该类别总数。
+     * 若仍套「近30天×80+」，agent 会从 752 变成只剩 3——与数字严重不符。
+     * 点具体类别时：放开时间/分数，按该类别全量分页加载。
+     * 点「全ての論文」：不改雷达窗，只清类别（保持当前时间/分数）。
+     */
+    currentCategory = category || 'all';
+    currentPage = 1;
+    isShowingCollectionPage = false;
+    currentStatusFilter = null;
+    currentWeeklyPickOnly = false;
+    document.querySelectorAll('[data-status]').forEach(link => link.classList.remove('active'));
+
+    if (category && category !== 'all') {
+        currentDaysFilter = null;
+        currentScoreThreshold = 0;
+        currentHasGithub = false;
+        currentOrderBy = 'rank';
+        const thr = document.getElementById('scoreThresholdValue');
+        if (thr) thr.textContent = '0';
+        if (typeof updateButtonStyles === 'function') updateButtonStyles(0);
     }
-    
-    // 如果是"all"，重新加载所有符合分数条件的论文
-    if (category === 'all') {
-        await loadPapersWithScore();
-        return;
-    }
-    
-    // UI类别名到数据类别名的映射
-    const categoryMapping = {
-        'agent-framework': 'agent-framework',
-        'speech-audio': 'speech-audio',
-        'reasoning-llm': 'reasoning',
-        'computer-vision': 'computer-vision',
-        'multimodal-generation': 'multimodal',
-        'nlp-language': 'nlp',
-        'tools-frameworks': 'machine-learning',
-        'survey-analysis': 'retrieval'
-    };
-    
-    // 获取实际的数据类别名
-    const actualCategory = categoryMapping[category] || category;
-    
-    // 否则，从当前已加载的论文中筛选
-    const cards = document.querySelectorAll('.paper-card');
-    let visibleCount = 0;
-    
-    cards.forEach(card => {
-        // 检查类别是否匹配
-        const cardCategory = card.dataset.category;
-        const matchesCategory = cardCategory === actualCategory;
-        
-        if (matchesCategory) {
-            card.style.display = 'block';
-            card.classList.add('fade-in-up');
-            visibleCount++;
-        } else {
-            card.style.display = 'none';
-        }
-    });
-    
-    // 一致する論文が見つからない場合、提示を表示
-    if (visibleCount === 0 && cards.length > 0) {
-        const noResultDiv = document.createElement('div');
-        noResultDiv.className = 'no-result-message';
-        noResultDiv.style.cssText = 'text-align: center; padding: 3rem; color: #666; grid-column: 1 / -1; background: rgba(255,255,255,0.8); border-radius: 12px; margin: 2rem;';
-        noResultDiv.innerHTML = `
-            <h3>このカテゴリには論文がありません</h3>
-            <p>カテゴリ: ${category}</p>
-            <p>現在のスコア閾値: ${currentScoreThreshold}点</p>
-            <button onclick="filterByCategory('all')" style="margin-top: 1rem; padding: 0.5rem 1rem; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">すべてに戻る</button>
-        `;
-        papersGrid.appendChild(noResultDiv);
-    }
-    
-    // 更新类别链接的激活状态
+
     document.querySelectorAll('[data-category]').forEach(link => {
         if (link.dataset.category === category) {
             link.classList.add('active');
@@ -544,86 +1092,89 @@ async function filterByCategory(category) {
             link.classList.remove('active');
         }
     });
-    
+    document.querySelectorAll('[data-special]').forEach(link => {
+        link.classList.remove('active');
+    });
+
+    await loadPapersWithScore();
+    updateRadarControlsUI();
+    updateScoreStats();
 }
 
 function filterByTime(timeFilter) {
-    const cards = document.querySelectorAll('.paper-card');
-    
-    cards.forEach(card => {
-        const cardYear = card.dataset.year;
-        let shouldShow = false;
-        
-        if (timeFilter === '2025-all') {
-            // 2025年のすべての論文を表示
-            shouldShow = cardYear && cardYear.startsWith('2025');
-        } else {
-            // 特定の年月の論文を表示
-            shouldShow = cardYear === timeFilter;
-        }
-        
-        if (shouldShow) {
-            card.style.display = 'block';
-            card.classList.add('fade-in-up');
-        } else {
-            card.style.display = 'none';
-        }
-    });
+    // 兼容旧 data-time 侧边栏：映射到天数或 published_after
+    if (timeFilter === '2025-all') {
+        setDaysFilter(null);
+        return;
+    }
+    // YYYY-MM → 用 published 月份近似：设为不限时间，由客户端不够稳，改用 days 大窗口 + 用户自选
+    // 简化：切换到不限时间并提示用雷达预设
+    setDaysFilter(null);
 }
 
-function filterByStatus(status) {
-    const cards = document.querySelectorAll('.paper-card');
-    
-    cards.forEach(card => {
-        if (card.dataset.status === status) {
-            card.style.display = 'block';
-            card.classList.add('fade-in-up');
-        } else {
-            card.style.display = 'none';
-        }
+async function filterByStatus(status) {
+    /**
+     * 状态筛选必须走 API：完了/在读论文往往不在「近30天×80+」当前页里，
+     * 仅 client 隐藏卡片会显示 0（已知严重 bug）。
+     */
+    currentStatusFilter = status || null;
+    currentWeeklyPickOnly = false;
+    // 按状态浏览时放开时间/分数，否则旧完了文永远看不到
+    currentDaysFilter = null;
+    currentScoreThreshold = 0;
+    currentHasGithub = false;
+    currentOrderBy = 'rank';
+    currentCategory = 'all';
+    currentPage = 1;
+    isShowingCollectionPage = false;
+
+    const thr = document.getElementById('scoreThresholdValue');
+    if (thr) thr.textContent = '0';
+    updateButtonStyles(0);
+
+    // 高亮侧栏状态项
+    document.querySelectorAll('[data-status]').forEach(link => {
+        if (link.dataset.status === status) link.classList.add('active');
+        else link.classList.remove('active');
     });
+    document.querySelectorAll('[data-category]').forEach(link => {
+        link.classList.remove('active');
+    });
+
+    await loadPapersWithScore();
+    updateRadarControlsUI();
+    refreshFreshnessBanner();
 }
 
-function filterByGithub() {
-    const papersGrid = document.getElementById('papersGrid');
-    if (!papersGrid) return;
-    
-    // 清除之前的"无结果"提示
-    const existingNoResult = papersGrid.querySelector('.no-result-message');
-    if (existingNoResult) {
-        existingNoResult.remove();
-    }
-    
-    const cards = document.querySelectorAll('.paper-card');
-    let visibleCount = 0;
-    
-    cards.forEach(card => {
-        // 检查是否有GitHub按钮
-        const hasGithubBtn = card.querySelector('.github-btn') !== null;
-        
-        if (hasGithubBtn) {
-            card.style.display = 'block';
-            card.classList.add('fade-in-up');
-            visibleCount++;
-        } else {
-            card.style.display = 'none';
-        }
+/** 清除状态筛选，回到雷达默认 */
+async function clearStatusFilter() {
+    currentStatusFilter = null;
+    document.querySelectorAll('[data-status]').forEach(link => link.classList.remove('active'));
+    await applyRadarPreset('month');
+}
+
+async function filterByGithub() {
+    // 有代码列表：侧栏数字≈全库 has_github，必须放开时间/分数
+    currentHasGithub = true;
+    currentDaysFilter = null;
+    currentStatusFilter = null;
+    currentWeeklyPickOnly = false;
+    currentCategory = 'all';
+    currentScoreThreshold = 0;
+    currentOrderBy = 'rank';
+    currentPage = 1;
+    isShowingCollectionPage = false;
+    const thr = document.getElementById('scoreThresholdValue');
+    if (thr) thr.textContent = '0';
+    if (typeof updateButtonStyles === 'function') updateButtonStyles(0);
+    document.querySelectorAll('[data-status]').forEach(link => link.classList.remove('active'));
+    document.querySelectorAll('[data-category]').forEach(link => {
+        link.classList.remove('active');
+        if (link.dataset.category === 'all') link.classList.add('active');
     });
-    
-    // GitHub論文が見つからない場合、提示を表示
-    if (visibleCount === 0 && cards.length > 0) {
-        const noResultDiv = document.createElement('div');
-        noResultDiv.className = 'no-result-message';
-        noResultDiv.style.cssText = 'text-align: center; padding: 3rem; color: #666; grid-column: 1 / -1; background: rgba(255,255,255,0.8); border-radius: 12px; margin: 2rem;';
-        noResultDiv.innerHTML = `
-            <h3>この条件ではGitHubコードがありません</h3>
-            <p>現在のスコア閾値: ${currentScoreThreshold}点</p>
-            <button onclick="filterByCategory('all')" style="margin-top: 1rem; padding: 0.5rem 1rem; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">すべてに戻る</button>
-        `;
-        papersGrid.appendChild(noResultDiv);
-    }
-    
-    // 更新激活状态
+    await loadPapersWithScore();
+    updateRadarControlsUI();
+
     document.querySelectorAll('[data-special]').forEach(link => {
         if (link.dataset.special === 'github') {
             link.classList.add('active');
@@ -631,35 +1182,226 @@ function filterByGithub() {
             link.classList.remove('active');
         }
     });
-    
-    // 清除其他类别的激活状态
-    document.querySelectorAll('[data-category]').forEach(link => {
-        link.classList.remove('active');
-    });
-    
 }
-
-let currentScoreThreshold = 80;
 
 function setScoreThreshold(value) {
     currentScoreThreshold = parseInt(value);
-    document.getElementById('scoreThresholdValue').textContent = value;
-    
-    // 更新按钮样式
+    const thr = document.getElementById('scoreThresholdValue');
+    if (thr) thr.textContent = value;
+
     updateButtonStyles(value);
-
-    // 更新分数统计
     updateScoreStats();
-
-    // 重置页码并重新加载
     currentPage = 1;
     loadPapersWithScore();
-    
-    // 更新侧边栏统计以反映过滤后的数量
     updateSidebarStats();
-    
-    // 更新统计面板
     updateStatistics();
+    updateRadarControlsUI();
+}
+
+/** 全库浏览：取消时间窗 + 分数归零 */
+function showAllPapers() {
+    currentDaysFilter = null;
+    currentHasGithub = false;
+    currentWeeklyPickOnly = false;
+    currentStatusFilter = null;
+    currentOrderBy = 'rank';
+    currentScoreThreshold = 0;
+    document.querySelectorAll('[data-status]').forEach(link => link.classList.remove('active'));
+    const thr = document.getElementById('scoreThresholdValue');
+    if (thr) thr.textContent = '0';
+    updateButtonStyles(0);
+    currentPage = 1;
+    loadPapersWithScore();
+    updateScoreStats();
+    updateSidebarStats();
+    updateStatistics();
+    updateRadarControlsUI();
+    refreshFreshnessBanner();
+}
+
+/** 时间窗口：7 / 30 / 90 / null(全部) */
+function setDaysFilter(days) {
+    currentDaysFilter = days === null || days === 'all' || days === 0 ? null : parseInt(days, 10);
+    // 综合排序优先；也可 published
+    currentOrderBy = 'rank';
+    currentWeeklyPickOnly = false;
+    currentPage = 1;
+    loadPapersWithScore();
+    updateRadarControlsUI();
+    refreshFreshnessBanner();
+}
+
+function setHasGithubFilter(enabled) {
+    currentHasGithub = !!enabled;
+    currentPage = 1;
+    loadPapersWithScore();
+    updateRadarControlsUI();
+}
+
+/** 一键：本周/本月雷达预设 */
+function applyRadarPreset(preset) {
+    currentStatusFilter = null;
+    currentWeeklyPickOnly = false;
+    document.querySelectorAll('[data-status]').forEach(link => link.classList.remove('active'));
+    if (preset === 'week') {
+        currentDaysFilter = 7;
+        currentScoreThreshold = 70;
+        currentHasGithub = false;
+        currentOrderBy = 'rank';
+    } else if (preset === 'month') {
+        currentDaysFilter = 30;
+        currentScoreThreshold = 80;
+        currentHasGithub = false;
+        currentOrderBy = 'rank';
+    } else if (preset === 'month-code') {
+        currentDaysFilter = 30;
+        currentScoreThreshold = 80;
+        currentHasGithub = true;
+        currentOrderBy = 'rank';
+    } else if (preset === 's-code') {
+        currentDaysFilter = null;
+        currentScoreThreshold = 90;
+        currentHasGithub = true;
+        currentOrderBy = 'rank';
+    } else if (preset === 'all-high') {
+        currentDaysFilter = null;
+        currentScoreThreshold = 80;
+        currentHasGithub = false;
+        currentOrderBy = 'rank';
+    }
+    const thr = document.getElementById('scoreThresholdValue');
+    if (thr) thr.textContent = currentScoreThreshold;
+    updateButtonStyles(currentScoreThreshold);
+    currentPage = 1;
+    loadPapersWithScore();
+    updateScoreStats();
+    updateRadarControlsUI();
+    refreshFreshnessBanner();
+}
+
+function updateRadarControlsUI() {
+    const daysLabel = document.getElementById('daysFilterValue');
+    if (daysLabel) {
+        daysLabel.textContent = currentDaysFilter ? `近 ${currentDaysFilter} 天` : '不限时间';
+    }
+    const githubToggle = document.getElementById('hasGithubToggle');
+    if (githubToggle) githubToggle.checked = currentHasGithub;
+
+    document.querySelectorAll('[data-days-btn]').forEach(btn => {
+        const v = btn.getAttribute('data-days-btn');
+        const active = (v === 'all' && !currentDaysFilter) ||
+            (v !== 'all' && String(currentDaysFilter) === v);
+        btn.style.fontWeight = active ? 'bold' : 'normal';
+        btn.style.background = active ? '#007bff' : 'white';
+        btn.style.color = active ? 'white' : '#007bff';
+    });
+
+    const subtitle = document.getElementById('radarSubtitle');
+    if (subtitle) {
+        const parts = [];
+        if (currentStatusFilter) {
+            const sm = { todo: '未读', reading: '在读', completed: '完了' };
+            parts.push(`状态:${sm[currentStatusFilter] || currentStatusFilter}`);
+        }
+        if (currentCategory && currentCategory !== 'all') {
+            const catNames = {
+                'agent-framework': 'エージェント',
+                'speech-audio': '音声',
+                'reasoning-llm': '推論',
+                'reasoning': '推論',
+                'computer-vision': 'CV',
+                'multimodal-generation': 'マルチモーダル',
+                'multimodal': 'マルチモーダル',
+                'nlp-language': 'NLP',
+                'nlp': 'NLP',
+                'tools-frameworks': 'ツール',
+                'survey-analysis': '綜述',
+            };
+            parts.push(`类别:${catNames[currentCategory] || currentCategory}`);
+        }
+        parts.push(currentDaysFilter ? `近${currentDaysFilter}天` : '全库');
+        parts.push(`${currentScoreThreshold}+分`);
+        if (currentHasGithub) parts.push('有代码');
+        if (currentWeeklyPickOnly) parts.push('本周入选');
+        parts.push(currentOrderBy === 'published' ? '按时间' : (currentOrderBy === 'rank' ? '按Rank' : '按分数'));
+        // totalPapers = 当前筛选命中总数（应与侧栏意图一致）
+        subtitle.textContent = `当前视图：${parts.join(' · ')} · 共 ${totalPapers || 0} 篇`;
+    }
+    // 同步「現在表示中」为 API total，不是当前页 3 张卡
+    const displayCount = document.getElementById('currentDisplayCount');
+    if (displayCount && typeof totalPapers === 'number') {
+        displayCount.textContent = totalPapers;
+    }
+}
+
+async function refreshFreshnessBanner() {
+    try {
+        const res = await fetch(`${API_BASE}/api/stats`);
+        const stats = await res.json();
+        lastFreshness = stats.freshness || {};
+        const banner = document.getElementById('freshnessBanner');
+        if (!banner) return;
+
+        const f = lastFreshness;
+        const lastSync = f.last_sync_at
+            ? new Date(f.last_sync_at).toLocaleString()
+            : '尚未同步';
+        const latestPub = f.latest_published
+            ? String(f.latest_published).slice(0, 10)
+            : '—';
+
+        banner.innerHTML = `
+            <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between;">
+                <div style="display:flex;flex-wrap:wrap;gap:1.25rem;font-size:0.9rem;">
+                    <span>🔄 上次同步：<strong>${lastSync}</strong></span>
+                    <span>📅 库内最新发布：<strong>${latestPub}</strong></span>
+                    <span>🆕 近7天：<strong>${f.recent_7d ?? 0}</strong></span>
+                    <span>📆 近30天：<strong>${f.recent_30d ?? 0}</strong>
+                        （80+：${f.high_score_30d ?? 0}，有代码：${f.high_score_github_30d ?? 0}）</span>
+                    <span>📚 总库：<strong>${stats.total ?? 0}</strong>
+                        （80+：${stats.score_80_plus ?? 0}）</span>
+                </div>
+                <button onclick="quickSyncLatest()" style="
+                    background:linear-gradient(135deg,#28a745,#20c997);color:white;border:none;
+                    padding:0.55rem 1rem;border-radius:8px;cursor:pointer;font-weight:600;white-space:nowrap;">
+                    ⚡ 同步最新
+                </button>
+            </div>`;
+    } catch (e) {
+        /* ignore */
+    }
+}
+
+async function quickSyncLatest() {
+    const btn = event && event.target;
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = '同步中…';
+    }
+    try {
+        const res = await fetch(`${API_BASE}/api/collect/latest`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ days_back: 30, max_results_per_category: 60 })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            throw new Error(data.error || data.message || '同步失败');
+        }
+        alert(`同步完成：抓取 ${data.collected}，新增 ${data.added}，已存在 ${data.skipped || 0}`);
+        currentPage = 1;
+        await loadPapersWithScore();
+        await refreshFreshnessBanner();
+        updateSidebarStats();
+        updateStatistics();
+    } catch (err) {
+        alert('同步失败：' + err.message + '\n请确认 API 已在 5002 端口运行。');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = '⚡ 同步最新';
+        }
+    }
 }
 
 function updateButtonStyles(selectedValue) {
@@ -732,14 +1474,38 @@ async function loadPapersWithScore(append) {
         const params = new URLSearchParams({
             min_score: currentScoreThreshold,
             page: currentPage,
-            per_page: PER_PAGE
+            per_page: PER_PAGE,
+            order_by: currentOrderBy || 'score',
         });
         if (currentSearchQuery) params.set('search', currentSearchQuery);
+        if (currentDaysFilter) params.set('days', String(currentDaysFilter));
+        if (currentHasGithub) params.set('has_github', 'true');
+        if (currentWeeklyPickOnly) params.set('weekly_pick', 'true');
+        if (currentStatusFilter) params.set('status', currentStatusFilter);
+        if (currentCategory && currentCategory !== 'all') {
+            // 侧边栏类别映射
+            const categoryMapping = {
+                'agent-framework': 'agent-framework',
+                'speech-audio': 'speech-audio',
+                'reasoning-llm': 'reasoning',
+                'computer-vision': 'computer-vision',
+                'multimodal-generation': 'multimodal',
+                'nlp-language': 'nlp',
+                'tools-frameworks': 'machine-learning',
+                'survey-analysis': 'retrieval',
+                'reasoning': 'reasoning',
+                'multimodal': 'multimodal',
+                'nlp': 'nlp',
+                'reinforcement-learning': 'reinforcement-learning',
+                'retrieval': 'retrieval',
+            };
+            const mapped = categoryMapping[currentCategory] || currentCategory;
+            params.set('category', mapped);
+        }
 
         const response = await fetch(`${API_BASE}/api/papers?${params}`);
         const data = await response.json();
 
-        // 同步收藏状态
         if (data.papers) {
             data.papers.forEach(paper => {
                 if (paper.is_favorite) favorites.add(paper.id);
@@ -754,7 +1520,6 @@ async function loadPapersWithScore(append) {
 
         if (!append) papersContainer.innerHTML = '';
 
-        // 移除旧的加载更多按钮
         const oldLoadMore = document.getElementById('loadMoreContainer');
         if (oldLoadMore) oldLoadMore.remove();
 
@@ -765,7 +1530,6 @@ async function loadPapersWithScore(append) {
                 papersContainer.appendChild(paperCard);
             });
 
-            // 如果还有更多页，添加"加载更多"按钮
             if (currentPage < totalPages) {
                 const loadMoreDiv = document.createElement('div');
                 loadMoreDiv.id = 'loadMoreContainer';
@@ -775,28 +1539,34 @@ async function loadPapersWithScore(append) {
                         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
                         color: white; border: none; padding: 12px 32px;
                         border-radius: 25px; font-size: 1rem; cursor: pointer;
-                        box-shadow: 0 4px 15px rgba(102,126,234,0.3);
-                        transition: transform 0.2s, box-shadow 0.2s;">
-                        もっと読み込む (${currentPage * PER_PAGE} / ${totalPapers})
+                        box-shadow: 0 4px 15px rgba(102,126,234,0.3);">
+                        もっと読み込む (${Math.min(currentPage * PER_PAGE, totalPapers)} / ${totalPapers})
                     </button>`;
                 papersContainer.appendChild(loadMoreDiv);
             }
         } else if (!append) {
+            const daysHint = currentDaysFilter ? `近${currentDaysFilter}天` : '全库';
+            const statusHint = currentStatusFilter ? ` · 状态=${currentStatusFilter}` : '';
             papersContainer.innerHTML = `
-                <div style="text-align: center; padding: 2rem; color: #666;">
-                    <h3>条件に一致する論文が見つかりません</h3>
-                    <p>スコア閾値: ${currentScoreThreshold}点</p>
+                <div style="text-align: center; padding: 2rem; color: #666; grid-column:1/-1;">
+                    <h3>没有符合条件的论文</h3>
+                    <p>${daysHint} · 分数 ≥ ${currentScoreThreshold}${currentHasGithub ? ' · 需有代码' : ''}${statusHint}</p>
+                    <p style="margin-top:1rem;">可尝试放宽时间/分数，或清除状态筛选。</p>
+                    <button onclick="clearStatusFilter()" style="margin-top:0.5rem;padding:0.6rem 1.2rem;background:#007bff;color:white;border:none;border-radius:8px;cursor:pointer;">
+                        回到本月雷达
+                    </button>
+                    <button onclick="quickSyncLatest()" style="margin-top:0.5rem;margin-left:0.5rem;padding:0.6rem 1.2rem;background:#28a745;color:white;border:none;border-radius:8px;cursor:pointer;">
+                        ⚡ 同步最新
+                    </button>
                 </div>`;
         }
-
-        // 更新统计
-        const totalElement = document.querySelector('[data-stat="total"]');
-        if (totalElement) totalElement.textContent = totalPapers;
 
         const displayCountElement = document.getElementById('currentDisplayCount');
         if (displayCountElement) displayCountElement.textContent = totalPapers;
 
+        updateRadarControlsUI();
     } catch (error) {
+        console.error('loadPapersWithScore failed', error);
     }
 }
 
@@ -904,16 +1674,22 @@ function searchPapers(query) {
 }
 
 async function showDetail(paperId) {
-    // まずpaperDataStoreから検索、なければpaperDataから検索
-    const paper = paperDataStore[paperId] || paperData[paperId];
+    // 站内分析页（不是 arXiv 原文）。要看原文请用「原文 arXiv / PDF」或点标题。
+    const paper = paperDataStore[paperId] || (typeof paperData !== 'undefined' ? paperData[paperId] : null);
     if (!paper) {
-        alert('論文データが見つかりません。ページを更新してください。');
+        // 仍给用户打开原文的退路
+        if (confirm('站内详情数据未加载。是否直接打开 arXiv 原文？')) {
+            openPaperOriginal(paperId, 'abs');
+        }
         return;
     }
-    
-    // すべての論文は統一された分析プロセスページに移動
-    // AgentScopeも含めて同じフローを使用
-    window.location.href = `/paper_analysis_process.html?id=${paperId}`;
+
+    // 统一分析流程页（可选）；优先提示原文入口
+    const abs = paperAbsUrl(paper);
+    if (!confirm('「站内分析」会打开本站分析页，不是论文 PDF。\n\n确定继续？\n（取消则可稍后点「原文 arXiv / PDF」）')) {
+        return;
+    }
+    window.location.href = `/paper_analysis_process.html?id=${encodeURIComponent(paperId)}`;
     return;
     
     const detailView = document.getElementById('detail-view');
@@ -1088,15 +1864,22 @@ function markAsReading(paperId) {
     }
 }
 
-function updateStatusCounts() {
-    const todoCount = document.querySelectorAll('[data-status="todo"]').length;
-    const readingCount = document.querySelectorAll('[data-status="reading"]').length;
-    const completedCount = document.querySelectorAll('[data-status="completed"]').length;
-    
-    // 更新側邊欄計數
-    document.querySelector('[data-status="todo"] .category-count').textContent = todoCount;
-    document.querySelector('[data-status="reading"] .category-count').textContent = readingCount;
-    document.querySelector('[data-status="completed"] .category-count').textContent = completedCount;
+async function updateStatusCounts() {
+    // 必须用 API 统计，禁止用当前页 DOM 数量（会把完了算成 0）
+    try {
+        const stats = await (await fetch(`${API_BASE}/api/stats`)).json();
+        const map = {
+            todo: stats.todo || 0,
+            reading: stats.reading || 0,
+            completed: stats.completed || 0,
+        };
+        Object.keys(map).forEach(status => {
+            const el = document.querySelector(`[data-status="${status}"] .category-count`);
+            if (el) el.textContent = map[status];
+        });
+    } catch (e) {
+        console.error('updateStatusCounts', e);
+    }
 }
 
 // 已删除 showGitHubTracking 函数
@@ -1374,12 +2157,14 @@ async function updateStatistics() {
     try {
         const response = await fetch(`${API_BASE}/api/stats`);
         const stats = await response.json();
+        lastFreshness = stats.freshness || lastFreshness;
 
         const el = sel => document.querySelector(sel);
         if (el('[data-stat="total"]')) el('[data-stat="total"]').textContent = stats.total || 0;
         if (el('[data-stat="completed"]')) el('[data-stat="completed"]').textContent = stats.completed || 0;
         if (el('[data-stat="todo"]')) el('[data-stat="todo"]').textContent = stats.todo || 0;
         if (el('[data-stat="with-github"]')) el('[data-stat="with-github"]').textContent = stats.with_github || 0;
+        if (el('[data-stat="favorited"]')) el('[data-stat="favorited"]').textContent = stats.favorited || 0;
 
     } catch (error) {
     }
@@ -1473,8 +2258,8 @@ function showCollectionDetailPage() {
                 <!-- 数据文件状态 -->
                 <div style="background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
                     <h3 style="color: #495057; margin-bottom: 1rem;">📁 データファイル</h3>
-                    <div style="font-size: 2.5rem; font-weight: bold; color: #667eea; margin-bottom: 0.5rem;">JSON</div>
-                    <div style="color: #666; margin-bottom: 1rem;" id="file-status">papers.db - 更新可能</div>
+                    <div style="font-size: 2.5rem; font-weight: bold; color: #667eea; margin-bottom: 0.5rem;">SQLite</div>
+                    <div style="color: #666; margin-bottom: 1rem;" id="file-status">papers.db 唯一数据源</div>
                     <button onclick="exportCollectedData()" id="export-btn" disabled
                             style="width: 100%; background: #667eea; color: white; border: none; 
                                    padding: 0.8rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
@@ -1518,29 +2303,31 @@ function showCollectionDetailPage() {
     document.querySelectorAll('.category-link').forEach(l => l.classList.remove('active'));
 }
 
-// 获取收集状态信息
+// 获取收集状态信息（优先用 lastFreshness / stats 缓存）
 function getCollectionInfo() {
-    // 模拟收集信息数据
-    const lastCollectionDate = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000); // 3天前
-    const today = new Date();
-    const daysSince = Math.floor((today - lastCollectionDate) / (1000 * 60 * 60 * 24));
-    
+    const f = lastFreshness || {};
+    let daysSince = '—';
+    let lastCollectedDate = '尚未同步';
+    if (f.last_sync_at) {
+        const last = new Date(f.last_sync_at);
+        daysSince = Math.floor((Date.now() - last.getTime()) / (1000 * 60 * 60 * 24));
+        lastCollectedDate = last.toLocaleDateString();
+    }
     return {
-        totalPapers: 996, // 当前论文总数
+        totalPapers: totalPapers || 0,
         daysSinceLastCollection: daysSince,
-        lastCollectedDate: `${lastCollectionDate.getMonth() + 1}/${lastCollectionDate.getDate()}`,
-        targetCategories: 8,
-        estimatedNew: Math.floor(Math.random() * 10) + 15, // 预估15-25篇新论文
-        daysBack: 7,
+        lastCollectedDate,
+        targetCategories: 7,
+        estimatedNew: f.recent_7d ?? '—',
+        daysBack: 30,
         categories: [
-            '智能体フレームワーク',
-            '自然言語処理', 
-            'コンピュータビジョン',
-            'マルチモーダル',
-            'ロボティクス',
-            '強化学習',
-            '音声・音響',
-            '推論'
+            'Agent / Multi-Agent',
+            'Reasoning',
+            'Multimodal',
+            'Reinforcement Learning',
+            'Speech & Audio',
+            'NLP / LLM',
+            'Retrieval / RAG',
         ]
     };
 }
@@ -1564,32 +2351,33 @@ async function startPaperCollection() {
         // 模拟收集过程的不同阶段
         await simulateCollectionProgress();
         
-        // 首先尝试API服务器
-        const response = await fetch(`${API_BASE}/collect`, {
+        // 调用真实 API：核心主题近 30 天 → SQLite
+        const response = await fetch(`${API_BASE}/api/collect/latest`, {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
-                categories: ['agent-framework', 'speech-audio', 'reasoning'],
-                days_back: 7
+                days_back: 30,
+                max_results_per_category: 60
             })
         });
-        
-        let collectionData;
-        if (response.ok) {
-            collectionData = await response.json();
-            if (collectionData.success) {
-                showCollectionResults(collectionData);
-                return;
-            }
+
+        if (!response.ok) {
+            const errText = await response.text();
+            throw new Error(`API ${response.status}: ${errText.slice(0, 200)}`);
         }
-        
-        // API失败时使用模拟数据
-        try {
-            collectionData = await generateMockCollectionResults();
-            showCollectionResults(collectionData);
-        } catch (mockError) {
-            throw mockError;
+
+        const collectionData = await response.json();
+        if (!collectionData.success) {
+            throw new Error(collectionData.error || '收集失败');
         }
+
+        progressBar.style.width = '100%';
+        percentageEl.textContent = '100%';
+        detailEl.textContent = `完成：新增 ${collectionData.added} / 抓取 ${collectionData.collected}`;
+        statusEl.textContent = '完了';
+        showCollectionResults(collectionData);
+        await refreshFreshnessBanner();
+        return;
         
     } catch (error) {
         detailEl.textContent = '収集エラー: ' + error.message;
@@ -2562,43 +3350,45 @@ async function updateFavoriteCount() {
 // お気に入りビューの表示
 async function showFavorites() {
     try {
-        // 直接从API获取收藏的论文
-        const response = await fetch(`${API_URL}/papers?favorited=true`);
+        // 必须带 min_score=0，否则默认分数会把收藏滤没
+        const response = await fetch(
+            `${API_BASE}/api/papers?favorited=true&min_score=0&per_page=200&order_by=rank`
+        );
         const data = await response.json();
-        
-        const favoritedPapers = data.papers;
-        
+        const favoritedPapers = data.papers || [];
+
         showView('overview');
-        
-        // 如果没有收藏的论文，显示空状态
-        if (favoritedPapers.length === 0) {
-            showEmptyFavorites();
-            // 更新导航状态
-            document.querySelectorAll('.category-link').forEach(l => l.classList.remove('active'));
-            document.querySelector('[data-view="favorites"]').classList.add('active');
-            return;
-        }
-        
-        // 确保overview-view恢复正常的论文网格
         restoreOverviewContent();
-        
-        // 清空現有內容，重新創建收藏論文卡片
+        isShowingCollectionPage = false;
+        currentStatusFilter = null;
+
         const papersContainer = document.getElementById('papersGrid');
-        if (papersContainer) {
-            papersContainer.innerHTML = '';
-            
-            // 為每篇收藏論文創建卡片
+        if (!papersContainer) return;
+        papersContainer.innerHTML = '';
+
+        if (favoritedPapers.length === 0) {
+            papersContainer.innerHTML = `
+                <div style="grid-column:1/-1;text-align:center;padding:2rem;color:#666;">
+                    <h3>还没有收藏的论文</h3>
+                    <p>在卡片上点 ☆ お気に入り 即可加入</p>
+                </div>`;
+        } else {
             favoritedPapers.forEach(paper => {
-                const paperCard = createPaperCard(paper);
-                papersContainer.appendChild(paperCard);
+                paperDataStore[paper.id] = paper;
+                papersContainer.appendChild(createPaperCard(paper));
             });
-            
         }
-        
-        // 更新导航状态
+
+        totalPapers = data.total || favoritedPapers.length;
+        const sub = document.getElementById('radarSubtitle');
+        if (sub) sub.textContent = `当前视图：收藏 · 共 ${totalPapers} 篇`;
+
         document.querySelectorAll('.category-link').forEach(l => l.classList.remove('active'));
-        document.querySelector('[data-view="favorites"]').classList.add('active');
+        const fav = document.querySelector('[data-view="favorites"]');
+        if (fav) fav.classList.add('active');
     } catch (error) {
+        console.error('showFavorites', error);
+        alert('加载收藏失败，请确认 API 在 5002 运行');
     }
 }
 

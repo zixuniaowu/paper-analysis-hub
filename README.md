@@ -1,101 +1,127 @@
-# AI論文研究管理系統
+# 最新 AI 論文レーダー（Paper Research Hub）
 
-## 🚀 主要功能
+面向个人/小团队的 **最新 AI 论文情报台**：从 arXiv 按主题增量同步 → 质量打分 → 近 30 天高分雷达视图 → 收藏/阅读状态 →（可选）分析报告。
 
-### 1. 論文收集與管理
-- 自動從 Hugging Face Papers 收集2025年最新AI/ML論文
-- 智能去重和數據清理
-- 100分制質量評分系統
-- 支持按分數、類別、狀態篩選
+> 主业是 **跟踪与筛选最新 AI paper**（Agent / Reasoning / Multimodal / RL / Speech / NLP / RAG）。  
+> 仓库中的 EV 充电器相关文件为历史实验，**不作为当前产品主线**。
 
-### 2. 自動分析系統 ⭐ 
-- **智能檢測**：自動判斷論文是否已有分析頁面
-- **GitHub集成**：分析論文對應的GitHub倉庫
-- **報告生成**：自動生成詳細的日語技術分析報告
-- **一鍵跳轉**：點擊「詳細分析」按鈕即可獲得完整分析
-
-### 3. 現代化Web界面
-- 響應式設計，支持移動端
-- 實時統計和數據可視化
-- 論文卡片布局，直觀展示
-- 支持收藏和狀態管理
-
-## 🛠 技術架構
-
-### 後端
-- **Flask API服務器** - RESTful API設計
-- **PaperCollector** - 論文收集和數據管理
-- **PaperAnalyzer** - GitHub分析和報告生成
-- **SQLite/JSON** - 數據存儲
-
-### 前端
-- **純JavaScript** - 現代ES6+語法
-- **CSS Grid/Flexbox** - 響應式布局
-- **Fetch API** - 異步數據交互
-- **模態框** - 用戶體驗優化
-
-## 📁 核心文件
-
-```
-paper_research_hub.html     # 主界面
-paper_api_server.py         # API服務器
-paper_collector.py          # 論文收集器
-paper_analyzer.py          # 分析生成器 ⭐
-analysis_reports/          # 分析報告目錄
-papers_data.json          # 論文數據庫
-```
-
-## 🚀 快速啟動
+## 快速启动
 
 ```bash
-# 1. 安裝依賴
-pip install -r requirements.txt
+# 1. 环境
+python3 -m venv .venv
+source .venv/bin/activate
+pip install flask flask-cors requests feedparser python-dotenv jinja2
 
-# 2. 啟動API服務器
+# 2. 启动 API（默认端口 5002，同时托管前端）
 python paper_api_server.py
 
-# 3. 啟動Web服務器
-python3 -m http.server 8080
-
-# 4. 訪問主頁
-http://localhost:8080/paper_research_hub.html
+# 3. 浏览器打开
+# http://localhost:5002/
 ```
 
-## 🎯 使用說明
+可选：另开静态服务时，前端会自动请求 `http://localhost:5002`：
 
-1. **瀏覽論文**：主頁顯示所有收集的論文，默認按80分以上篩選
-2. **質量篩選**：使用頂部按鈕快速篩選不同質量的論文
-3. **詳細分析**：
-   - 點擊論文卡片的「詳細分析」按鈕
-   - 系統自動檢測是否已有分析
-   - 如果沒有，會分析GitHub倉庫並生成報告
-   - 生成完成後自動跳轉到分析頁面
+```bash
+python3 -m http.server 8080
+# http://localhost:8080/paper_research_hub.html
+```
 
-## 📊 數據統計
+## 同步最新论文（重要）
 
-- **收集論文**：4,339篇（2025年1-9月）
-- **有GitHub**：1,110篇
-- **高質量（80+）**：61篇
-- **已完成分析**：AgentScope + 2篇新增
+数据写入 **SQLite `papers.db` only**，不再依赖 `papers_data.json`。
 
-## 🔧 最新更新
+```bash
+# CLI：核心主题，近 30 天
+python sync_latest.py
 
-### 2025-09-18
-- ✅ 實現完整的自動論文分析系統
-- ✅ GitHub倉庫信息自動獲取和分析
-- ✅ 日語技術報告自動生成
-- ✅ 前端界面完美集成
-- ✅ 修復重複論文問題（清理1967篇）
-- ✅ 修復GitHub標記顯示問題
+# 近 60 天 / 每类最多 40 篇
+python sync_latest.py --days 60 --max 40
 
-## 🤝 貢獻
+# 全部 11 个类别
+python sync_latest.py --all-categories
+```
 
-此項目由Claude Code輔助開發，包含：
-- 智能代碼生成
-- 自動化測試
-- 系統架構設計
-- UI/UX優化
+或在 Web 页点击 **「同步最新」**，或：
+
+```bash
+curl -X POST http://localhost:5002/api/collect/latest \
+  -H 'Content-Type: application/json' \
+  -d '{"days_back": 30, "max_results_per_category": 60}'
+```
+
+## 默认视图（雷达）
+
+打开主页默认：
+
+| 条件 | 值 |
+|------|-----|
+| 时间 | 近 **30** 天 |
+| 分数 | **≥ 80** |
+| 排序 | 按发布时间（新→旧） |
+| 可选 | 仅有 GitHub 代码 |
+
+侧边栏预设：
+
+- 本周扫描（7 天 · 70+）
+- 本月高分（30 天 · 80+）
+- 本月有代码（30 天 · 80+ · GitHub）
+- S 级有代码（全库 · 90+ · GitHub）
+
+## 核心架构
+
+```
+arXiv API
+   → PaperCollector（主题 query + 100 分启发式评分）
+   → papers.db（SQLite 唯一数据源）
+   → Flask API :5002
+   → paper_research_hub.html + static/app.js
+```
+
+| 文件 | 作用 |
+|------|------|
+| `paper_api_server.py` | REST API + 静态托管 |
+| `database.py` | SQLite 访问、筛选、新鲜度统计 |
+| `paper_collector.py` | arXiv 采集与评分 |
+| `paper_analyzer.py` | 可选：生成分析页 |
+| `sync_latest.py` | CLI 增量同步 |
+| `papers.db` | 数据文件 |
+
+## 常用 API
+
+```
+GET  /api/papers?days=30&min_score=80&order_by=rank
+GET  /api/stats | /api/freshness | /api/curation/stats
+POST /api/collect/latest
+POST /api/papers/<id>/weekly-pick | structured-notes | analyze | feedback
+GET  /api/weekly-picks | /api/curation/suggest | /api/digest/weekly
+POST /api/rank/recompute
+GET/POST /api/watchlist
+```
+
+## 数据与评分
+
+- 评分体系见 `docs/analysis/paper_selection_criteria.md`（启发式 100 分）
+- 等级：S≥85 / A≥70 / B≥55
+- 入库策略：**已存在 id 则跳过**，不覆盖阅读状态与笔记
+
+## 使用说明与测试报告
+
+- **使用说明（中文）**：[docs/guides/SYSTEM_USAGE_GUIDE.html](./docs/guides/SYSTEM_USAGE_GUIDE.html)（[Markdown](./docs/guides/SYSTEM_USAGE_GUIDE.md)）
+- **带截图的 E2E 报告**：[tests/e2e_report.html](./tests/e2e_report.html)  
+  重新生成：`python scripts/generate_e2e_report.py`（需 API :5002 + 静态 :8080）
+
+## 产品路线图
+
+见 [ROADMAP.md](./ROADMAP.md)（Phase 0–1 已完成；2–5 未开始）。
+
+## 端口说明
+
+| 服务 | 端口 |
+|------|------|
+| Flask API + 主站 | **5002** |
+| 可选静态 http.server | 8080 |
 
 ---
 
-**🎌 本系統專注於日語AI研究社區，所有分析報告均為日語格式**
+专注于把「最新 AI paper」变成可执行的每周情报，而不是堆全库展示。

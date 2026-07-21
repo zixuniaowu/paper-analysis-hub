@@ -22,6 +22,7 @@ wheels/
 MANIFEST
 
 # Virtual environments
+.venv/
 venv/
 env/
 ENV/
@@ -68,4 +69,7 @@ node_modules/
 
 # Temporary files
 *.tmp
-*.tempanalysis_reports/
+*.temp
+
+# Generated E2E artifacts may contain captured configuration values
+tests/e2e_report.html
